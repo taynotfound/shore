@@ -48,3 +48,25 @@ for button in re.findall(r"'(\w+)'", player_ids):
     for selector in re.findall(r"(?<![\w-])\.pl-" + button + r"(?![\w-])", (app / 'addons/player.css').read_text()):
         raise AssertionError('player.css has a bare .pl-' + button + ' rule that also matches the ' + button + ' button; name the class differently')
 print('Bundled resources and ' + str(len(addon_files)) + ' add-on files are valid.')
+# Community themes (themes/index.json): the TV drops what it doesn't know, but a pull request should not add it.
+kotlin = (root / 'android/app/src/main/java/app/cleanframe/tv')
+state = (kotlin / 'ShoreState.kt').read_text()
+values = {k: re.findall(r'"([^"]+)"', v) for k, v in re.findall(r'"(\w+)" to listOf\(([^)]*)\)', state.split('val VALUES')[1].split('val DEFAULTS')[0])}
+values['font'] = re.findall(r'"(\w+)" to "', (kotlin / 'Design.kt').read_text().split('val names = linkedMapOf(')[1].split(')')[0])
+for toggle in re.findall(r'"(\w+)"', state.split('val TOGGLES = listOf(')[1].split(')')[0]):
+    values.setdefault(toggle, ['off', 'on'])
+look = re.findall(r'"(\w+)"', (kotlin / 'Community.kt').read_text().split('val LOOK = listOf(')[1].split(')')[0])
+wall_ids = {wall['id'] for wall in walls}
+themes = json.loads((root / 'themes/index.json').read_text())['themes']
+seen = set()
+for theme in themes:
+    tid = theme.get('id', '')
+    assert re.fullmatch(r'[a-z0-9][a-z0-9-]{0,39}', tid) and tid not in seen, 'Community theme needs a unique lower-case id: ' + repr(tid)
+    seen.add(tid)
+    assert 0 < len(theme.get('name', '').strip()) <= 40 and len(theme.get('author', '')) <= 40 and len(theme.get('description', '')) <= 120, 'Community theme name/author/description too long or empty: ' + tid
+    assert theme.get('look'), 'Community theme has no look: ' + tid
+    for key, value in theme['look'].items():
+        assert key in look, 'Community theme ' + tid + ' sets ' + key + ', which is not a Look setting'
+        assert value in values.get(key, []), 'Community theme ' + tid + ': ' + key + ' cannot be ' + repr(value)
+    assert theme.get('wallpaper', '') in wall_ids | {''}, 'Community theme ' + tid + ' names an unknown wallpaper'
+print(str(len(themes)) + ' community themes are valid.')

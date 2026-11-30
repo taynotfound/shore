@@ -13,6 +13,10 @@
 
 The page says what Auto chose and why ("Auto chose Balanced: this TV shows a key press in 45 ms.").
 
+## Close background apps
+
+*Settings › Performance › Close background apps* ends the cached processes of apps you left, and says how much memory came back. Android never lets it touch the app on screen or music that is playing, and some apps start their services again soon after.
+
 ## What things cost
 
 What each feature and add-on costs, and how to measure it, is in [docs/performance.md](https://github.com/taynotfound/shore/blob/main/docs/performance.md). Those numbers come from a throttled desktop browser: they compare features with each other and are not a measurement of your TV, so judge by how the remote feels.

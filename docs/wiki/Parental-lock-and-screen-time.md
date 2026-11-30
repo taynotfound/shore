@@ -9,3 +9,7 @@
 On the same page, give an app a daily limit (30 minutes to 3 hours). It counts while the app is on screen and starts again at midnight. When it runs out, Shore comes back with *Time's up*, and the PIN gives 30 more minutes.
 
 The lock and screen time both need the [Shore Home button](Home-button) service.
+
+## Kids mode
+
+*Settings › TV › Parental lock › Kids mode*, once a PIN is set. Home then shows only the apps you tick there, without *All apps*, and any other app refuses to open. Settings and turning Kids mode off ask for the PIN. Turning the lock off also ends Kids mode.

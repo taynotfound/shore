@@ -188,7 +188,7 @@ public class HomeButtonService extends AccessibilityService {
     /** homeKey: the Home button itself, which also leaves Settings or All apps for Home. */
     private void openCleanFrame(boolean homeKey) {
         inSystemHome = false;
-        startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.EXTRA_HOME_KEY, homeKey)
+        startActivity(new Intent(this, HomeActivity.class).putExtra(Shell.EXTRA_HOME_KEY, homeKey)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }
 

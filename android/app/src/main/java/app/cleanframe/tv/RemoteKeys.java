@@ -20,7 +20,7 @@ final class RemoteKeys {
     private static final String PREFS = "remote_keys";
     private static final long LEARN_MS = 20000;
 
-    /** Receives a learned key; set by MainActivity while it is alive. Called on the main thread. */
+    /** Receives a learned key; set by HomeActivity while it is resumed. Called on the main thread. */
     interface Listener { void learned(int keyCode, String name, int scanCode); void changed(); }
 
     static volatile Listener listener;

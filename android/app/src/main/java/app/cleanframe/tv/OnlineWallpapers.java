@@ -46,7 +46,7 @@ import java.util.concurrent.Executors;
  * gallery ships with (1920x1080 photo, thumbnail, panel, four registered material fields), so the
  * web UI never blurs or reads pixels at runtime. Files are served under assets/ by {@link #handler()}.
  */
-final class OnlineWallpapers {
+public final class OnlineWallpapers {
     interface Listener { void changed(String entriesJson, String status); }
 
     static final String[] SOURCES = { "off", "builtin", "nasa", "nasalib", "bing", "wikimedia", "picsum", "unsplash-nature", "unsplash-city", "unsplash-space",

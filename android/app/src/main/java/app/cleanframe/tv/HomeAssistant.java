@@ -420,6 +420,27 @@ final class HomeAssistant {
         finally { if (c != null) c.disconnect(); }
     }
 
+    /** A still from a camera (JPEG), or null. The native panel refreshes it about once a second instead of WebRTC. */
+    byte[] snapshot(String entity) {
+        if (!enabled() || !configured() || entity == null || !entity.matches("camera\\.[a-z0-9_]{1,200}")) return null;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(url() + "/api/camera_proxy/" + entity).openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(8000);
+            c.setInstanceFollowRedirects(false); // the token never follows a redirect elsewhere
+            c.setRequestProperty("Authorization", "Bearer " + token());
+            if (c.getResponseCode() / 100 != 2) return null;
+            try (InputStream in = c.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[32 * 1024];
+                for (int n; (n = in.read(buf)) > 0; ) { out.write(buf, 0, n); if (out.size() > 8 * 1024 * 1024) return null; }
+                return out.toByteArray();
+            }
+        } catch (IOException e) { return null; }
+        finally { if (c != null) c.disconnect(); }
+    }
+
     // ---------- Cameras: WebRTC signalling for the page ----------
 
     /**

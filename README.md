@@ -16,7 +16,7 @@
 
 Shore is a free, open-source launcher for **Android TV and Google TV**. It shows your apps, the devices plugged into HDMI and a photo you chose, with the clock, the weather and a headline on top. While music plays it opens the song full screen, with synced lyrics. Hold Home and you are back in Google TV.
 
-It is a fork of [Nathan Clark's CleanFrame](https://github.com/nthnclrk/CleanFrame). The interface is the original HTML/CSS app; a small Java shell runs it full screen and connects it to the TV. Shore is built and tested on a **TCL 55C6KS**, and people run it on [other TVs](https://github.com/taynotfound/shore/wiki/Verified-devices) too.
+It is a fork of [Nathan Clark's CleanFrame](https://github.com/nthnclrk/CleanFrame). Since version 0.8.110 the interface is native Kotlin and Jetpack Compose, drawn the same way as the original HTML/CSS app but without a WebView. Shore is built and tested on a **TCL 55C6KS**, and people run it on [other TVs](https://github.com/taynotfound/shore/wiki/Verified-devices) too.
 
 > [!NOTE]
 > **Unofficial.** Not affiliated with TCL, Google or any streaming service. Everything is reversible, and each step says how.
@@ -40,15 +40,16 @@ The [Installation](https://github.com/taynotfound/shore/wiki/Installation) page 
 
 | | |
 | --- | --- |
-| **Home** | Dock, List and Shelf layouts, up to nine apps in your order, recently used apps, your own icons, Continue watching. [More](https://github.com/taynotfound/shore/wiki/Home-screen) |
+| **Home** | Dock, List, Shelf, Console and Stage layouts, up to nine apps in your order, recently used apps, your own icons, Continue watching. Press Home twice to jump back into your last apps. [More](https://github.com/taynotfound/shore/wiki/Home-screen) |
+| **Themes** | Seven built-in themes, a day and a night theme, community themes from [`themes/`](themes/README.md), and *Share this look* as a code for your phone. [More](https://github.com/taynotfound/shore/wiki/Home-screen#themes-console-and-stage) |
 | **HDMI inputs** | A console or set-top box gets a tile when it is switched on, named over HDMI-CEC. [More](https://github.com/taynotfound/shore/wiki/HDMI-inputs) |
 | **Search** | Apps, inputs and Settings pages, typed with the remote or on your phone. [More](https://github.com/taynotfound/shore/wiki/Search-and-settings) |
 | **Pictures** | 15 bundled photos, online and animated wallpapers, your own photos, a different photo for each part of the day. [More](https://github.com/taynotfound/shore/wiki/Wallpapers) |
 | **Under the clock** | Weather, headlines, your next calendar event, what is playing, optional widgets. [More](https://github.com/taynotfound/shore/wiki/Under-the-clock) |
 | **Music view** | The cover, controls and synced lyrics that light up word by word. [More](https://github.com/taynotfound/shore/wiki/Music-view) |
 | **When you're away** | Shore's own screensaver, night mode and a sleep timer. [More](https://github.com/taynotfound/shore/wiki/Screensaver-night-and-sleep) |
-| **Control** | Any remote button can do something else. A parental lock and daily screen time limits. [More](https://github.com/taynotfound/shore/wiki/Remote-buttons) |
-| **Phone companion** | A web app on your phone, served by the TV: photos, settings, apps, keyboard, backups. [More](https://github.com/taynotfound/shore/wiki/Phone-companion) |
+| **Control** | Any remote button can do something else. A parental lock, Kids mode with only the apps you pick, and daily screen time limits. [More](https://github.com/taynotfound/shore/wiki/Remote-buttons) |
+| **Phone companion** | A web app on your phone, served by the TV: photos, settings, apps, keyboard, backups, themes. [More](https://github.com/taynotfound/shore/wiki/Phone-companion) |
 | **Add-ons** | Off until you switch them on: Home Assistant, Pi-hole and AdGuard, weather effects, headlines, widgets. [More](https://github.com/taynotfound/shore/wiki/Add-ons) |
 | **Performance** | *Auto*, *High end*, *Balanced* or *Potato*: Shore keeps what your TV can draw smoothly. [More](https://github.com/taynotfound/shore/wiki/Performance) |
 | **Languages** | English, German, French, Spanish, Dutch, Polish, Ukrainian, Italian and Turkish. |

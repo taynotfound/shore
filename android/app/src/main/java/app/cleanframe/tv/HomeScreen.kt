@@ -1,0 +1,597 @@
+package app.cleanframe.tv
+
+import androidx.compose.foundation.Image
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+
+/** Home: the clock, the top-right (Dock) or bottom-right (List) controls, and the apps. Focus alone never launches. */
+class HomeScreen : Screen() {
+    override val sheet = false
+    var zone by mutableStateOf("apps") // apps, utils, inputs
+    var i by mutableIntStateOf(0)
+    var u by mutableIntStateOf(0)
+    var ii by mutableIntStateOf(0)
+    var r by mutableIntStateOf(0)
+
+    fun utils(s: Shore): List<String> = if (s.kids) listOf("art", "settings") else listOfNotNull(
+        "art", "apps", "settings", if (Ha.shown(s)) "ha" else null,
+        if (Info.playing(s)) "music" else null) // music last, so the other buttons keep their places
+
+    fun label(id: String) = when (id) { "music" -> "Music"; "art" -> "Screensaver"; "apps" -> "All apps"; "settings" -> "Settings"; else -> "Smart home" }
+    fun icon(id: String) = when (id) { "music" -> "music"; "art" -> "art"; "apps" -> "apps"; "settings" -> "settings"; else -> "house" }
+
+    /** Called when Shore comes back to the front or Home is pressed: keep the selected app, leave the controls. */
+    fun reset(s: Shore) { zone = "apps"; i = s.visibleHome.indexOf(s.lastApp).coerceAtLeast(0) }
+
+    override fun key(s: Shore, k: String) {
+        val apps = s.visibleHome; val ut = utils(s); val list = s.v("layout") == "list"; val row = s.inputRow
+        i = i.coerceIn(0, (apps.size - 1).coerceAtLeast(0)); u = u.coerceIn(0, ut.size - 1)
+        if (k.startsWith("char:")) { s.push(SearchScreen(k.removePrefix("char:"))); return }
+        // Console: the round buttons sit under the tiles, so Down reaches them and Up comes back.
+        if (s.v("layout") == "console") when {
+            zone == "apps" && k == "down" -> { zone = "utils"; return }
+            zone == "apps" && k == "up" -> return
+            zone != "apps" && k == "up" -> { zone = "apps"; return }
+            zone != "apps" && k == "down" -> return
+        }
+        val R = s.recsFor(apps.getOrNull(i))
+        if (zone == "recs" && R == null) zone = "apps"
+        when (zone) {
+            "recs" -> { val W = R!!.items; r = r.coerceIn(0, W.size - 1); when (k) {
+                "left" -> if (r > 0) r--
+                "right" -> if (r < W.size - 1) r++
+                "up", "back" -> zone = "apps"
+                "ok" -> openRec(s, apps[i], W[r])
+            } }
+            "apps" -> when (k) {
+                (if (list) "up" else "left") -> if (i > 0) i--
+                (if (list) "down" else "right") -> if (i < apps.size - 1) i++
+                (if (list) "right" else "up") -> zone = if (!list && row.isNotEmpty()) "inputs" else "utils"
+                "ok" -> apps.getOrNull(i)?.let { s.launch(it) }
+                "hold" -> apps.getOrNull(i)?.takeIf { it !in s.recentApps }?.let { id -> s.guarded { quick(s, id) } }
+                "back" -> s.push(MessageScreen.leave())
+                "down" -> if (!list && R != null) { zone = "recs"; r = 0 }
+            }
+            "inputs" -> when (k) {
+                "left" -> if (ii > 0) ii--
+                "right" -> if (ii < row.size - 1) ii++
+                "up" -> zone = "utils"
+                "down", "back" -> zone = "apps"
+                "ok" -> row.getOrNull(ii)?.let { s.launch(it) }
+                "hold" -> row.getOrNull(ii)?.let { id -> s.guarded { quick(s, id) } }
+            }
+            else -> when (k) {
+                (if (list) "up" else "left") -> if (u > 0) u--
+                (if (list) "down" else "right") -> if (u < ut.size - 1) u++
+                (if (list) "left" else "down"), "back" -> zone = if (!list && row.isNotEmpty() && k == "down") "inputs" else "apps"
+                "ok" -> when (ut[u]) {
+                    "music" -> s.push(MusicScreen())
+                    "art" -> s.push(SaverScreen())
+                    "apps" -> s.push(AllAppsScreen())
+                    "settings" -> s.guarded { s.push(SettingsScreen()) }
+                    "ha" -> s.push(SmartHomeScreen())
+                }
+                // Holding OK on Settings opens the TV's own settings, behind the same PIN.
+                "hold" -> if (ut[u] == "art") s.push(DetailScreen("sleep")) else if (ut[u] == "settings") s.guarded { if (!s.bridge.settings()) s.error = "Couldn’t open the TV’s settings." }
+            }
+        }
+    }
+
+    /** Quick actions: a long OK on a Home tile. Move and Remove go through Apps on Home, which has undo. */
+    private fun quick(s: Shore, id: String) {
+        val a = s.app(id) ?: return
+        val icon: (Shore) -> Unit = { it.push(SettingsScreen()); it.push(DetailScreen("appicon", app = id)) }
+        s.push(MessageScreen(s.nameOf(a), "Quick actions", if (a.input) listOf(
+            "Switch" to { it: Shore -> it.launch(id) }, "Rename" to { it: Shore -> it.push(SettingsScreen()); it.push(DetailScreen("inputname", id)) },
+            "Icon" to icon, "Hide from Home" to { it: Shore -> it.hidein = it.hidein + id; it.save() })
+        else listOfNotNull("Open" to { it: Shore -> it.launch(id) },
+            "Move" to { it: Shore -> editor(it, id, false) }, "Icon" to icon, "Remove" to { it: Shore -> editor(it, id, true) },
+            if (a.pkg.isNotEmpty()) "App info" to { it: Shore -> if (!it.bridge.appInfo(a.pkg)) it.error = "Couldn’t open App info." } else null)))
+    }
+    /** Continue watching or a Top Shelf item, through the owning app's PIN. Shelf links fall back to launching the app. */
+    private fun openRec(s: Shore, id: String, it: Info.Rec) {
+        val pkg = if (it.watch.isNotEmpty()) Info.watch.firstOrNull { w -> w.id == it.watch }?.pkg else s.app(id)?.pkg
+        val owner = s.lock.apps.firstOrNull { s.app(it)?.pkg == pkg }
+        if (owner != null && s.lock.pin.isNotEmpty() && s.unlockedApp != owner) { s.push(PinScreen(s.app(owner)?.let(s::nameOf) ?: "") { s.unlockedApp = owner; openRec(s, id, it) }); return }
+        s.unlockedApp = ""
+        when {
+            it.watch.isNotEmpty() -> if (!WatchNext.get(s.ctx).open(it.watch)) s.error = "This app isn’t installed on this TV."
+            pkg != null && it.url.isNotEmpty() && s.bridge.openLink(it.url, pkg) -> {}
+            else -> s.launch(id)
+        }
+    }
+    private fun editor(s: Shore, id: String, remove: Boolean) {
+        val e = EditorScreen(); e.i = s.home.indexOf(id).coerceAtLeast(0); s.push(e)
+        if (remove) { e.part = "remove"; e.key(s, "ok") } else { e.lifted = s.home; e.liftedFrom = e.i }
+    }
+
+    @Composable
+    override fun Draw(s: Shore) = HomeView(s, this, preview = false)
+
+    @Composable
+    fun Utils(s: Shore, vertical: Boolean, preview: Boolean) {
+        val ink = s.ink; val ut = utils(s); val mode = s.v("controls")
+        val content: @Composable () -> Unit = {
+            ut.forEachIndexed { n, id ->
+                val focus = !preview && zone == "utils" && u == n
+                val a = animated(if (focus) 1f else 0f, s, 140)
+                Row(Modifier.height(64.dp).alpha(.66f + .34f * a)
+                    .background(ink.ink.copy(alpha = .16f * a), RoundedCornerShape(32.dp)).padding(horizontal = if (mode == "icons") 14.dp else 20.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    val iconFirst = !vertical
+                    if (mode != "text" && iconFirst) Icon(icon(id), ink.ink, if (mode == "icons") 36.dp else 32.dp, 1.8f)
+                    if (mode != "icons" || focus) {
+                        if (mode != "text" && iconFirst) Box(Modifier.width(10.dp))
+                        Txt(label(id), 28f, ink.ink, 500, s.homeFamily(), -.2f, shadow = s.photo)
+                        if (mode != "text" && !iconFirst) Box(Modifier.width(10.dp))
+                    }
+                    if (mode != "text" && !iconFirst) Icon(icon(id), ink.ink, if (mode == "icons") 36.dp else 32.dp, 1.8f)
+                }
+            }
+        }
+        if (vertical) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+        else Row(horizontalArrangement = Arrangement.spacedBy(if (mode == "icons") 16.dp else 20.dp)) { content() }
+    }
+}
+
+/** Home's look, also drawn small as the Settings preview. */
+@Composable
+fun HomeView(s: Shore, h: HomeScreen, preview: Boolean) {
+    val ink = s.ink; val list = s.v("layout") == "list"; val w = s.wallOf()
+    val stage = androidx.compose.runtime.remember { StageRef() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalStage provides stage) { Box(Modifier.fillMaxSize().stage(stage)) {
+        Backdrop(s, w)
+        if (!preview) WeatherFx(s)
+        if (s.v("layout") == "dock" || s.v("layout") == "console") AppGlow(s, s.visibleHome.getOrNull(h.i)?.let { s.app(it) })
+        if (!preview) Fireworks(s)
+        if (s.shelf && !preview) {
+            val pkgs = s.visibleHome.mapNotNull { s.app(it)?.takeIf { a -> !a.input }?.pkg?.takeIf { p -> p.isNotEmpty() } }.distinct()
+            LaunchedEffect(pkgs) { s.bridge.topShelf(org.json.JSONArray(pkgs).toString()) }
+            Hero(s, h, if (s.v("layout") == "stage") 600f else 380f)
+        }
+        if (s.photo) {
+            if (list) {
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(if (w.light) 0x570A0806 else 0x420A0806), .5f to Color(if (w.light) 0x3D0A0806 else 0x290A0806), 1f to Color(if (w.light) 0x240A0806 else 0x140A0806))))
+                Box(Modifier.at(0f, 600f).size(1920.dp, 480.dp).background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color(0x420A0806), 1f to Color(0x660A0806))))
+            } else {
+                Box(Modifier.at(0f, 560f).size(1920.dp, 520.dp).background(Brush.verticalGradient(0f to Color.Transparent, .7f to Color(0x6B040A0C), 1f to Color(0x85040A0C))))
+                Box(Modifier.size(1920.dp, 300.dp).background(Brush.verticalGradient(0f to Color(if (w.light) 0x6B040A0C else 0x52040A0C), .5f to Color(0x24040A0C), 1f to Color.Transparent)))
+            }
+        }
+        Night(s)
+        val console = s.v("layout") == "console"; val stage = s.v("layout") == "stage"
+        if (!stage) Caption(s, list || console)
+        if (stage) {
+            val shown = animated(if (s.idleHidden && !preview) 0f else 1f, s, 400)
+            Box(Modifier.alpha(shown)) { StageHome(s, h, preview) }
+            if (!preview && (h.zone == "apps" || h.zone == "recs")) Box(Modifier.alpha(shown)) { RecsRow(s, h) }
+        } else if (console) {
+            val shown = animated(if (s.idleHidden && !preview) 0f else 1f, s, 400)
+            Box(Modifier.alpha(shown)) { ConsoleHome(s, h, preview) }
+        } else if (list) {
+            val shown = animated(if (s.idleHidden && !preview) 0f else 1f, s, 400)
+            Box(Modifier.at(0f, 0f).size(1780.dp, 1000.dp).alpha(shown), contentAlignment = Alignment.BottomEnd) { h.Utils(s, true, preview) }
+            Box(Modifier.alpha(shown)) { ListApps(s, h, preview) }
+        } else {
+            val shown = animated(if (s.idleHidden && !preview) 0f else 1f, s, 400)
+            Box(Modifier.at(0f, 72f).size(1808.dp, 64.dp).alpha(shown), contentAlignment = Alignment.TopEnd) { h.Utils(s, false, preview) }
+            if (s.inputRow.isNotEmpty()) Box(Modifier.alpha(shown)) { InputRow(s, h, preview) }
+            Box(Modifier.alpha(shown)) { Dock(s, h, preview) }
+            if (!preview && (h.zone == "apps" || h.zone == "recs" || s.watchRow)) Box(Modifier.alpha(shown)) { RecsRow(s, h) }
+        }
+        if (!preview) s.error?.let { Box(Modifier.at(140f, 1000f)) { Txt(it, 28f, ink.warn, shadow = true) } }
+    }}
+}
+
+/** Night mode: a dark layer during the chosen hours, or always. */
+@Composable
+fun Night(s: Shore) {
+    if (!Info.night(s)) return
+    val a = when (s.v("ndim")) { "soft" -> .25f; "strong" -> .6f; else -> .42f }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = a)))
+}
+
+@Composable
+private fun Caption(s: Shore, list: Boolean) {
+    val ink = s.ink; val (time, ampm) = clockText(s)
+    val size = when (s.v("csize")) { "medium" -> 72f; "large" -> 112f; "huge" -> 168f; else -> 48f }
+    val weight = when (s.v("cweight")) { "thin" -> 200; "light" -> 300; "regular" -> 400; "bold" -> 700; else -> Fonts.role(s.v("font"), 2).weight }
+    val center = s.v("cpos") == "center" && !list
+    val lines = Info.lines(s)
+    val col: @Composable () -> Unit = {
+        Column(horizontalAlignment = if (list) Alignment.End else if (center) Alignment.CenterHorizontally else Alignment.Start) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Txt(time, size, ink.ink, weight, s.homeFamily(), -size / 32f, size * 4 / 3, shadow = s.photo, translate = false)
+                if (ampm.isNotEmpty()) Txt(ampm, size * .42f, ink.ink.copy(alpha = .78f), 500, s.homeFamily(), modifier = Modifier.padding(start = (size * .2f).dp, bottom = (size * .42f).dp), translate = false)
+            }
+            lines.forEach { Txt(it, 30f, if (s.photo) Color(0xE0FFFFFF) else ink.mute, 500, s.homeFamily(), -.2f, 40f, Modifier.widthIn(max = 1040.dp), shadow = s.photo, translate = false) }
+        }
+    }
+    when {
+        list -> Box(Modifier.at(0f, 72f).size(1780.dp, 400.dp), contentAlignment = Alignment.TopEnd) { col() }
+        center -> Box(Modifier.at(0f, 72f).size(1920.dp, 400.dp), contentAlignment = Alignment.TopCenter) { col() }
+        else -> Box(Modifier.at(140f, 72f)) { col() }
+    }
+}
+
+/** The profile picture: the name's first letter on its own colour, or a person when there is no name. */
+@Composable
+fun Avatar(s: Shore, size: Float) {
+    val name = s.profile
+    Box(Modifier.size(size.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(PALETTE[Math.floorMod(name.hashCode(), PALETTE.size)])),
+        contentAlignment = Alignment.Center) {
+        if (name.isEmpty()) Icon("person", Color.White, (size * .56f).dp, 1.8f)
+        else Txt(name.take(1).uppercase(), size * .44f, Color.White, 600, translate = false)
+    }
+}
+
+/**
+ * Stage: a row of small tiles along the top over the focused app's picks; the focused tile grows and its name sits beside it,
+ * and an Open button waits under the picture. Buttons, profile and time sit top right.
+ */
+@Composable
+private fun StageHome(s: Shore, h: HomeScreen, preview: Boolean) {
+    val ink = s.ink; val apps = s.visibleHome
+    val sel = h.i.coerceIn(0, (apps.size - 1).coerceAtLeast(0)); val onApps = h.zone == "apps" || h.zone == "recs" || preview
+    val small = 120f; val big = 184f; val gap = 20f; val y = 150f
+    // The focused tile is wider and its name takes room after it, so later tiles move right.
+    val open = animated(if (onApps) 1f else 0f, s, 160)
+    val name = if (h.zone == "apps" || preview) 300f else 0f
+    val off = animated((sel - 3).coerceAtLeast(0) * (small + gap), s)
+    // Ambient light in the focused app's colour, under the picture's own gradients; it breathes and drifts unless the TV is slow.
+    val moving = !s.calm && !preview
+    val t = if (moving) androidx.compose.animation.core.rememberInfiniteTransition(label = "stage").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "drift").value else .5f
+    val focused = apps.getOrNull(sel)?.let(s::app)
+    focused?.let { a ->
+        val glow = androidx.compose.animation.animateColorAsState(tileColor(a), tween(500), label = "glow").value
+        Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(glow.copy(alpha = .5f + .12f * t), glow.copy(alpha = .12f), Color.Transparent),
+            center = androidx.compose.ui.geometry.Offset(1380f + 240f * t, 300f + 120f * t), radius = 1400f + 200f * t)))
+    }
+    // No picks to show: the app becomes the art. A huge faint mark drifts on the right, and the name stands as a wordmark.
+    if (focused != null && s.recsFor(focused.id) == null && onApps) {
+        val enter = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(focused.id) { enter.snapTo(0f); enter.animateTo(1f, tween(if (moving) 620 else 0, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        val e = enter.value
+        Box(Modifier.at(1020f - 60f * t, 260f).size(900.dp, 640.dp).alpha(.16f * e)
+            .graphicsLayer { rotationZ = -8f + 4f * t; translationX = 80f * (1 - e) * density; val k = 1.1f - .1f * e; scaleX = k; scaleY = k }, contentAlignment = Alignment.Center) {
+            AppMark(s, focused, 860.dp, 560.dp, Color.White)
+        }
+        Column(Modifier.at(140f, 380f).alpha(e).graphicsLayer { translationX = -48f * (1 - e) * density }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(88.dp).clip(RoundedCornerShape(22.dp)).background(tileColor(focused)), contentAlignment = Alignment.Center) { AppMark(s, focused, 60.dp, 40.dp, Color.White) }
+                Box(Modifier.width(28.dp))
+                Txt(s.nameOf(focused), 112f, Color.White, 700, s.homeFamily(), -3f, 124f, shadow = true, translate = false, fit = true)
+            }
+            if (focused.input || focused.pkg.isEmpty()) {
+                Box(Modifier.height(12.dp))
+                Txt(if (focused.input) "Input" else "Not installed on this TV", 30f, Color.White.copy(alpha = .72f), 500, s.homeFamily(), shadow = true)
+            }
+        }
+    }
+    apps.forEachIndexed { n, id ->
+        val a = s.app(id) ?: return@forEachIndexed
+        val focus = n == sel && onApps
+        val f = animated(if (focus) 1f else 0f, s, 160)
+        val x = 140f + n * (small + gap) - off + (if (n > sel) ((big - small) + name) * open else 0f)
+        if (x > 1920f || x < -big) return@forEachIndexed
+        val sz = small + (big - small) * f
+        Box(Modifier.at(x, y).size(sz.dp).clip(RoundedCornerShape((20 + 8 * f).dp)).background(tileColor(a))
+            .border((4 * f).dp, Color.White.copy(alpha = f), RoundedCornerShape((20 + 8 * f).dp)), contentAlignment = Alignment.Center) {
+            AppMark(s, a, (sz * .6f).dp, (sz * .34f).dp, Color.White)
+        }
+        if (focus && name > 0f) Box(Modifier.at(x + big + 28f, y).size(260.dp, big.dp).alpha(f), contentAlignment = Alignment.CenterStart) {
+            Txt(s.nameOf(a), 34f, Color.White, 600, s.homeFamily(), shadow = true, translate = false)
+        }
+    }
+    // Open button under the hero title, while the row has focus.
+    if (h.zone == "apps" && !preview) Box(Modifier.at(140f, 628f).height(72.dp).clip(RoundedCornerShape(36.dp)).background(Color.White).padding(horizontal = 56.dp), contentAlignment = Alignment.Center) {
+        Txt("Open", 30f, Color(0xFF111111), 600, s.homeFamily())
+    }
+    if (!preview && (focused == null || s.recsFor(focused.id) == null)) InfoCards(s, 140f, 780f, 1640f)
+    // Top right: the buttons, the profile and the time.
+    val (time, ampm) = clockText(s)
+    Box(Modifier.at(0f, 56f).size(1808.dp, 72.dp), contentAlignment = Alignment.CenterEnd) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            h.Utils(s, false, preview)
+            Box(Modifier.width(28.dp)); Avatar(s, 56f); Box(Modifier.width(24.dp))
+            Txt(time + if (ampm.isNotEmpty()) " $ampm" else "", 30f, Color.White, 500, s.homeFamily(), shadow = true, translate = false)
+        }
+    }
+}
+
+/** Console tile colours: the brand's own colour, an even palette for other apps, slate for inputs. */
+private val BRAND_COLORS = mapOf("stremio" to 0xFF6C4BE0, "netflix" to 0xFFD20812, "disneyplus" to 0xFF0F3BC4, "youtube" to 0xFFE8002E,
+    "appletv" to 0xFF2A2A2E, "primevideo" to 0xFF0A8FC4, "abciview" to 0xFF00968C, "sbs" to 0xFF1F2A44, "applemusic" to 0xFFE8263F,
+    "spotify" to 0xFF169C46, "hbomax" to 0xFF4E1FA6, "tubi" to 0xFFE5420B, "joyn" to 0xFF2B2B33, "waipu" to 0xFF2A62D8, "twitch" to 0xFF7B3CE6,
+    "ard" to 0xFF003480, "zdf" to 0xFFE06A0C, "arte" to 0xFFD9531E)
+private val PALETTE = listOf(0xFF2F7DE1, 0xFFE0533D, 0xFF2BA36B, 0xFFE59A1A, 0xFF8A4FD8, 0xFF1FA3B5, 0xFFD6457F, 0xFF5866D6)
+fun tileColor(a: AppEntry) = Color(when {
+    a.input -> 0xFF3A4250
+    a.brand.isNotEmpty() -> BRAND_COLORS[a.brand] ?: PALETTE[Math.floorMod(a.brand.hashCode(), PALETTE.size)]
+    else -> PALETTE[Math.floorMod(a.id.hashCode(), PALETTE.size)] })
+private val BUTTON_COLORS = mapOf("art" to Color(0xFF2F7DE1), "apps" to Color(0xFFF07E1B), "settings" to Color(0xFF6B7280),
+    "ha" to Color(0xFF22A86A), "music" to Color(0xFFE8335A))
+
+/**
+ * Console: big square tiles in one row with the focused name above, and round buttons centred underneath.
+ * Inspired by the Switch-style theme of axon-launcher (github.com/axon05/axon-launcher).
+ */
+@Composable
+private fun ConsoleHome(s: Shore, h: HomeScreen, preview: Boolean) {
+    val ink = s.ink; val apps = s.visibleHome; val light = s.v("bg") == "light"
+    val size = 272f; val pitch = 304f; val y = 300f
+    if (s.photo) Box(Modifier.fillMaxSize().background(Color(0x8C000000)))
+    val sel = h.i.coerceIn(0, (apps.size - 1).coerceAtLeast(0))
+    val visible = 5
+    val first = (sel - visible + 2).coerceIn(0, (apps.size - visible).coerceAtLeast(0))
+    val off = animated(first * pitch, s)
+    val total = apps.size * pitch - (pitch - size)
+    val left = if (total <= 1640f) (1920f - total) / 2 else 140f
+    val pulse = if (s.calm || preview) 0f else androidx.compose.animation.core.rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(900), androidx.compose.animation.core.RepeatMode.Reverse), label = "ring").value
+    val ring = androidx.compose.ui.graphics.lerp(Color(0xFF33C3F0), Color(0xFFB4F0FF), pulse)
+    val card = if (light) Color(0xFFFFFFFF) else Color(0xFF26292F)
+    val onApps = h.zone == "apps" || preview
+    Box(Modifier.at(0f, y - 96f).size(1920.dp, (size + 136f).dp).fadeEdges(first > 0 && total > 1640f, first + visible < apps.size, 140.dp, true, 0f)) {
+        apps.forEachIndexed { n, id ->
+            val a = s.app(id) ?: return@forEachIndexed
+            val focus = onApps && n == sel
+            val f = animated(if (focus) 1f else 0f, s, 140)
+            val x = left + n * pitch - off
+            if (focus) Box(Modifier.at(x - 120f, 20f).width((size + 240f).dp), contentAlignment = Alignment.Center) {
+                Txt(s.nameOf(a), 30f, if (light) Color(0xFF0A7FB0) else ring, 600, s.homeFamily(), shadow = s.photo, translate = false)
+            }
+            Box(Modifier.at(x - 10f, 86f).size((size + 20f).dp).border((6 * f).dp, ring.copy(alpha = f), RoundedCornerShape(36.dp)))
+            Box(Modifier.at(x, 96f).size(size.dp).graphicsLayer { val k = 1 + .03f * f; scaleX = k; scaleY = k }
+                .clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(tileColor(a), tileColor(a).copy(alpha = .82f).compositeOver(Color.Black)))),
+                contentAlignment = Alignment.Center) {
+                // Brand marks, not TV banners: banners are 16:9 and crop badly into a square.
+                AppMark(s, a, 160.dp, 88.dp, Color.White)
+            }
+        }
+    }
+    if (apps.isEmpty()) Box(Modifier.at(0f, y).size(1920.dp, size.dp), contentAlignment = Alignment.Center) { Txt("Home needs one app", 36f, ink.ink, 500) }
+    Row(Modifier.at(140f, 64f), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(s, 88f)
+        if (s.profile.isNotEmpty()) { Box(Modifier.width(20.dp)); Txt(s.profile, 30f, ink.ink, 600, s.homeFamily(), translate = false) }
+    }
+    // Bottom bar: a rule, the TV's name on the left, what OK does on the right.
+    Box(Modifier.at(96f, 960f).size(1728.dp, 2.dp).background(ink.ink.copy(alpha = .14f)))
+    Row(Modifier.at(140f, 984f), verticalAlignment = Alignment.CenterVertically) { Icon("tv", ink.mute, 32.dp, 1.8f); Box(Modifier.width(12.dp)); Txt(Info.deviceName(s.ctx), 24f, ink.mute, 500, translate = false) }
+    Box(Modifier.at(0f, 980f).size(1780.dp, 44.dp), contentAlignment = Alignment.CenterEnd) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ink.ink), contentAlignment = Alignment.Center) { Txt("OK", 15f, if (light) Color.White else Color.Black, 700, translate = false) }
+            Box(Modifier.width(12.dp)); Txt(if (h.zone == "apps") "Open" else "Select", 24f, ink.ink, 500)
+        }
+    }
+    // Round buttons, centred under the tiles; the focused one shows its name.
+    val ut = h.utils(s); val bw = 104f; val gap = 40f
+    val bl = (1920f - (ut.size * bw + (ut.size - 1) * gap)) / 2
+    ut.forEachIndexed { n, id ->
+        val focus = !preview && h.zone == "utils" && h.u == n
+        val f = animated(if (focus) 1f else 0f, s, 140)
+        val x = bl + n * (bw + gap)
+        Box(Modifier.at(x - 8f, 640f).size((bw + 16f).dp).border((5 * f).dp, ring.copy(alpha = f), androidx.compose.foundation.shape.CircleShape))
+        Box(Modifier.at(x, 648f).size(bw.dp).clip(androidx.compose.foundation.shape.CircleShape).background(BUTTON_COLORS[id] ?: card), contentAlignment = Alignment.Center) {
+            Icon(h.icon(id), Color.White, 44.dp, 1.8f)
+        }
+        if (focus) Box(Modifier.at(x - 100f, 762f).width((bw + 200f).dp), contentAlignment = Alignment.Center) {
+            Txt(h.label(id), 26f, ink.ink, 500, s.homeFamily(), shadow = s.photo)
+        }
+    }
+    if (!preview) InfoCards(s, 140f, 808f, 1640f)
+}
+
+private data class DockMode(val tw: Float, val th: Float, val pitch: Float)
+
+@Composable
+private fun Dock(s: Shore, h: HomeScreen, preview: Boolean) {
+    val c = LocalContext.current; val ink = s.ink; val apps = s.visibleHome; val w = s.wallOf()
+    val m = when { s.shelf -> DockMode(288f, 250f, 296f); s.v("apps") == "text" -> DockMode(288f, 104f, 296f); s.v("apps") == "icons" -> DockMode(176f, 144f, 184f); else -> DockMode(288f, 200f, 296f) }
+    val dh = m.th + 32; val top = animated(if (s.shelfLifted && !preview) 400f else 908f - dh, s)
+    // As in the web: as wide as the tiles, centred, at most 1728 (96 to 1824); overflow scrolls under a fade.
+    val dw = (apps.size * m.pitch - (m.pitch - m.tw) + 32f).coerceIn(m.tw + 32f, 1728f); val left = (1920f - dw) / 2
+    val inner = dw - 32f; val visible = (inner / m.pitch).toInt().coerceAtLeast(1)
+    val sel = if (h.zone == "apps" || h.zone == "recs" || preview) h.i.coerceIn(0, (apps.size - 1).coerceAtLeast(0)) else h.i
+    val first = (sel - visible + 2).coerceIn(0, (apps.size - visible).coerceAtLeast(0))
+    val off = animated(first * m.pitch, s)
+    val layer = rememberBitmap(w.id + s.v("material")) { if (s.photo) Bitmaps.asset(c, Catalog.material(w, s.v("material")), 2) ?: Bitmaps.asset(c, Catalog.panel(w), 2) else null }
+    val veil = when { !s.photo -> ink.plate; s.v("dglass") == "clear" -> Color.Transparent; s.v("dglass") == "solid" -> Color(0x66080E12)
+        s.v("material") == "tint" -> Color(if (w.light) 0x61080E12 else 0x4D080E12); s.v("material") == "frost" -> Color(0xFF0C0A08).copy(alpha = w.frostVeil)
+        else -> Color(if (w.light) 0x45080E12 else 0x29080E12) }
+    Box(Modifier.at(left, top).size(dw.dp, dh.dp).glass(layer, 48.dp, veil)) {
+        Box(Modifier.at(16f, 0f).size(inner.dp, dh.dp).clip(RoundedCornerShape(0.dp))
+            .fadeEdges(first > 0, first + visible < apps.size, 160.dp, true, 0f)) {
+            apps.forEachIndexed { n, id ->
+                val a = s.app(id) ?: return@forEachIndexed
+                val focus = !preview && h.zone == "apps" && n == sel
+                val f = animated(if (focus) 1f else 0f, s, 120)
+                val selOnly = n == sel && !focus && !preview
+                Box(Modifier.at(n * m.pitch - off, 16f).size(m.tw.dp, m.th.dp)
+                    .plate(if (focus) f else if (selOnly) .35f else 0f, ink, s.photo, 32.dp)) {
+                    Tile(s, a, m, focus, f)
+                }
+            }
+        }
+    }
+    // Icons only: the focused app's name once, under its tile.
+    if (s.v("apps") == "icons" && h.zone == "apps" && !preview) apps.getOrNull(sel)?.let { id ->
+        Box(Modifier.at(left + 16f + sel * m.pitch - off - 56f, 920f).width((m.tw + 112).dp), contentAlignment = Alignment.Center) {
+            Txt(s.app(id)?.let { s.nameOf(it) } ?: "", 28f, ink.ink, 500, s.homeFamily(), shadow = s.photo, translate = false)
+        }
+    }
+    if (apps.isEmpty()) Box(Modifier.at(left, top).size(dw.dp, dh.dp), contentAlignment = Alignment.Center) { Txt("Home needs one app", 36f, ink.ink, 500) }
+}
+
+/** Under the Dock: Continue watching for every app, or (Shelf) the focused app's recommendations. Cards are 16:9; the focused one's title shows below. */
+@Composable
+private fun RecsRow(s: Shore, h: HomeScreen) {
+    val c = LocalContext.current; val ink = s.ink; val apps = s.visibleHome
+    val R = s.recsFor(apps.getOrNull(h.i)) ?: return; val W = R.items
+    val active = h.zone == "recs"; val r = if (active) h.r.coerceIn(0, W.size - 1) else 0; val head = s.watchRow
+    val off = animated(((r - 2) * 376f).coerceIn(0f, (W.size * 376f - 24f - 1640f).coerceAtLeast(0f)), s)
+    Box(Modifier.at(0f, if (head) 664f else 696f).size(1920.dp, 348.dp).alpha(animated(if (active) 1f else .72f, s))) {
+        if (head) Box(Modifier.at(140f, 0f)) { Txt("Continue watching", 28f, ink.ink, 500, s.homeFamily(), shadow = s.photo) }
+        Box(Modifier.at(0f, 52f).size(1920.dp, 216.dp).fadeEdges(off > 0, W.size * 376f - off > 1780f, 140.dp, true, 0f)) {
+            W.forEachIndexed { n, it ->
+                val f = animated(if (active && n == r) 1f else 0f, s, 140)
+                Box(Modifier.at(140f + n * 376f - off, 0f).size(352.dp, 198.dp).graphicsLayer { val k = 1 + .04f * f; scaleX = k; scaleY = k }
+                    .clip(RoundedCornerShape(14.dp)).background(Color(0x9E181A1E))) {
+                    val img = rememberBitmap("rec:${it.card}") { if (it.card.isNotEmpty()) Bitmaps.rec(c, s, it.card) else null }
+                    if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    else Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.BottomStart) { Txt(it.title, 28f, Color.White, 500, lineHeight = 34f, maxLines = 3, translate = false) }
+                    if (it.progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(6.dp).background(Color(0x73000000))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(it.progress).background(Color.White))
+                    }
+                    if (f > 0f) Box(Modifier.fillMaxSize().border((4 * f).dp, Color.White.copy(alpha = .92f), RoundedCornerShape(14.dp)))
+                }
+            }
+        }
+        if (active) W.getOrNull(r)?.let {
+            Column(Modifier.at(140f + r * 376f - off, 268f).widthIn(max = 640.dp)) {
+                Txt(it.title, 28f, if (s.photo) Color.White else ink.ink, 500, s.homeFamily(), lineHeight = 36f, shadow = s.photo, translate = false)
+                if (it.sub.isNotEmpty()) Txt(it.sub, 24f, (if (s.photo) Color.White else ink.ink).copy(alpha = .72f), 500, s.homeFamily(), lineHeight = 30f, shadow = s.photo, translate = false)
+            }
+        }
+    }
+}
+
+/** Shelf: the focused app's first recommendation (or its soft TV banner) becomes the backdrop. Fast scrolling settles first. */
+@Composable
+private fun Hero(s: Shore, h: HomeScreen, bottom: Float = 380f) {
+    val c = LocalContext.current; val id = s.visibleHome.getOrNull(h.i)
+    val on = h.zone == "apps" || h.zone == "recs"
+    val R = if (on) s.recsFor(id) else null; val pkg = if (on) s.app(id ?: "")?.takeIf { !it.input }?.pkg.orEmpty() else ""
+    val item = R?.items?.getOrNull(if (h.zone == "recs") h.r else 0)
+    val src = when { item != null && item.hero.isNotEmpty() -> item.hero; pkg.isNotEmpty() -> "/topshelf/banner/$pkg.jpg"; else -> "" }
+    var shown by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(src) {
+        if (src.isEmpty()) { shown = null; return@LaunchedEffect }
+        delay(160)
+        shown = withContext(Dispatchers.IO) { Bitmaps.rec(c, s, src) }
+    }
+    Crossfade(shown, animationSpec = tween(600), label = "hero") { b ->
+        if (b != null) Box(Modifier.fillMaxSize()) {
+            Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xB306080A), .44f to Color(0x5706080A), .7f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x4D06080A), .45f to Color.Transparent, 1f to Color(0x9906080A))))
+        }
+    }
+    val a = animated(if (item != null && shown != null) 1f else 0f, s, 300)
+    if (item != null || a > 0f) Box(Modifier.at(140f, 0f).size(1180.dp, bottom.dp).alpha(if (s.idleHidden) 0f else a), contentAlignment = Alignment.BottomStart) {
+        Column {
+            Txt(item?.title ?: "", 72f, Color.White, 600, s.homeFamily(), -1.2f, 84f, shadow = true, translate = false)
+            Txt(if (item?.watch?.isNotEmpty() == true) "Continue watching" else "Trending on " + (R?.service ?: ""), 32f, Color.White.copy(alpha = .82f), 500, s.homeFamily(), lineHeight = 40f, shadow = true, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun Tile(s: Shore, a: AppEntry, m: DockMode, focus: Boolean, f: Float) {
+    val c = LocalContext.current; val ink = s.ink
+    val labelSize = when (s.v("tsize")) { "small" -> 26f; "large" -> 34f; else -> 30f }
+    val iconScale = when (s.v("isize")) { "small" -> .85f; "large" -> 1.2f; else -> 1f }
+    val name = s.nameOf(a)
+    Column(Modifier.fillMaxSize().alpha(.84f + .16f * f).graphicsLayer { translationY = -3f * f * density; scaleX = 1 + .04f * f; scaleY = 1 + .04f * f },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        if (s.shelf) {
+            val banner = rememberBitmap("banner:${a.pkg}") { if (a.pkg.isNotEmpty()) Bitmaps.appIcon(c, "${a.pkg}.png", banner = true) else null }
+            Box(Modifier.size(256.dp, 144.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
+                if (banner != null) Image(banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else AppMark(s, a, 112.dp, 56.dp, ink.ink)
+            }
+            Box(Modifier.height(14.dp))
+            Txt(name, labelSize, ink.ink, Fonts.role(s.v("font"), 1).weight, s.homeFamily(), -.3f, shadow = s.photo, translate = false)
+        } else {
+            if (s.v("apps") != "text") AppMark(s, a, (112 * iconScale).dp, ((if (s.v("apps") == "icons") 64 else 56) * iconScale).dp, ink.ink)
+            if (s.v("apps") == "both") Box(Modifier.height(18.dp))
+            if (s.v("apps") != "icons") Txt(name, labelSize, ink.ink, Fonts.role(s.v("font"), 1).weight, s.homeFamily(), -.3f, shadow = s.photo, translate = false)
+        }
+    }
+}
+
+@Composable
+private fun InputRow(s: Shore, h: HomeScreen, preview: Boolean) {
+    val ink = s.ink
+    Row(Modifier.at(208f, 560f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        s.inputRow.forEachIndexed { n, id ->
+            val a = s.app(id) ?: return@forEachIndexed
+            val focus = !preview && h.zone == "inputs" && h.ii == n
+            Row(Modifier.height(64.dp).background(if (focus) ink.ink.copy(alpha = .16f) else Color.Transparent, RoundedCornerShape(30.dp)).padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                AppMark(s, a, 40.dp, 32.dp, ink.ink); Box(Modifier.width(10.dp))
+                Txt(s.nameOf(a), 28f, ink.ink, 500, s.homeFamily(), shadow = s.photo, translate = false)
+            }
+        }
+    }
+}
+
+/** List: big names, five full rows, faded at both ends; Glass focus is a material plate behind the name. */
+@Composable
+private fun ListApps(s: Shore, h: HomeScreen, preview: Boolean) {
+    val c = LocalContext.current; val ink = s.ink; val apps = s.visibleHome; val w = s.wallOf()
+    val glass = s.v("focus") == "glass"
+    val pitch = 128f; val firstTop = 148f
+    val sel = h.i.coerceIn(0, (apps.size - 1).coerceAtLeast(0))
+    val first = (sel - 3).coerceIn(0, (apps.size - 6).coerceAtLeast(0))
+    val off = animated(first * pitch, s)
+    val layer = rememberBitmap("L" + w.id + s.v("material")) { if (s.photo && glass) Bitmaps.asset(c, Catalog.material(w, s.v("material")), 2) else null }
+    val size = when (s.v("tsize")) { "small" -> 72f; "large" -> 100f; else -> 88f }
+    Box(Modifier.at(112f, 72f).size(1200.dp, 944.dp).fadeEdges(true, true, 164.dp, false, 0f)) {
+        apps.forEachIndexed { n, id ->
+            val a = s.app(id) ?: return@forEachIndexed
+            val focus = !preview && h.zone == "apps" && n == sel
+            val f = animated(if (focus) 1f else 0f, s, 160)
+            val rest = if (glass) .84f else .62f
+            Box(Modifier.at(0f, firstTop + n * pitch - off)) {
+                Row(Modifier.height(134.dp)
+                    .then(if (glass && f > 0) (if (s.photo) Modifier.glass(layer, 38.dp, Color(if (w.light) 0x330C0A08 else 0x1F0C0A08)) else Modifier.plate(f, ink, false, 38.dp)) else Modifier)
+                    .alpha(rest + (1 - rest) * f)
+                    .graphicsLayer { if (!glass) { val k = 1 + .05f * f; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.03f, .5f) } }
+                    .padding(start = 28.dp, end = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (s.v("apps") != "text") { AppMark(s, a, 72.dp, 56.dp, ink.ink); Box(Modifier.width(28.dp)) }
+                    Txt(s.nameOf(a), size, ink.ink, Fonts.role(s.v("font"), 0).weight, s.homeFamily(), -1.8f, size * 1.18f, Modifier.widthIn(max = 992.dp), shadow = s.photo, translate = false)
+                }
+            }
+        }
+    }
+}

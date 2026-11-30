@@ -35,7 +35,9 @@ def forbidden(name):
 public_fonts = {'app/assets/manrope.woff2': 'e310b55a7fd9677f5e3555e6c6c4d064fa1f1d24393f0ddbe217cea12a8c432f',
                 # Google Fonts Manrope v20 subsets (SIL OFL), loaded only for Cyrillic and extended Latin letters.
                 'app/assets/manrope-cyrillic.woff2': 'c268b459a9329e59fecf39a17618efd44c71735532048d60b12aab76a8c14914',
-                'app/assets/manrope-latin-ext.woff2': '3911b66d9f2e005a4b989223405d0e5032619c668597ba467cc76a23c8fffcfb'}
+                'app/assets/manrope-latin-ext.woff2': '3911b66d9f2e005a4b989223405d0e5032619c668597ba467cc76a23c8fffcfb',
+                # Native interface: Google Fonts ofl/manrope/Manrope[wght].ttf (SIL OFL), the variable font Compose draws with.
+                'android/app/src/main/assets-android/fonts/Manrope.ttf': '3ae11c49db0455a3cc33e37d380f20fdb8c7f8b41dc07625c177e3d87a9d6ae6'}
 for record in json.loads((ROOT / 'app/assets/fonts/SOURCES.json').read_text()):
     if Path(record['file']).suffix.lower() in font_suffixes:
         public_fonts['app/assets/fonts/' + record['file']] = record['sha256']

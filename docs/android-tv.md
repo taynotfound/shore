@@ -7,18 +7,30 @@ The Android app is called **Shore**. Its package ID stays `app.cleanframe.tv` so
 The interface is plain HTML/CSS/ES5 and every TV call lives in `window.FrameDevice`. The Android shell adds:
 
 - `app/device-android.js`: replaces the browser-preview `FrameDevice` (`app/device.js`) when the Android shell is present.
-- `android/`: a small Java app that shows `app/` full screen in a WebView and exposes
-  `window.CleanFrameAndroid` (launch apps, list installed apps, TV settings, original Home,
-  screensaver). App icons are served at `/appicon/<package>.png`.
+- `android/`: the TV app. Since the native rebuild it draws the interface itself in Kotlin and
+  Jetpack Compose (see below) and no longer shows `app/` in a WebView. `app/` stays the browser
+  preview, and the APK still packs its wallpapers, icons, fonts and `app/i18n/`.
 
 | Interface call | Android implementation |
 | --- | --- |
 | App launch | Leanback launch intent per package |
 | Installed apps | `LEANBACK_LAUNCHER` / `LAUNCHER` query |
-| Screensaver | Shore's own, plus `ShoreDream` as an optional system screensaver |
+| Screensaver | Shore's own, plus the native `ShoreDream` as an optional system screensaver |
 | Google TV Home | The TV's original launcher |
 | TV settings | `Settings.ACTION_SETTINGS` |
 | Back | Back button forwarded as Escape (27) |
+
+## Native interface
+
+`HomeActivity` is a Kotlin and Jetpack Compose rewrite of the same interface, and the only launcher and Home activity. The WebView shell (`MainActivity`) and the WebView screensaver are gone.
+
+- The files are in `android/app/src/main/java/app/cleanframe/tv/`: `HomeActivity.kt` (keys, loop, stack), `ShoreState.kt` (preferences and actions), `Design.kt` and `Widgets.kt` (inks, glass, text), `HomeScreen.kt`, `Sheets.kt` (All apps, Search, editor, PIN, gallery), `Settings.kt`, `Player.kt` (music and lyrics), `SmartHome.kt` (Home Assistant rooms, controls, cameras and doorbells), `Extras.kt` (screensaver), `ShoreDream.kt` (system screensaver), `Shell.java` (intent extras), `Info.kt` (weather, calendar, headlines) and `Catalog.kt` (wallpapers, brand marks, translations).
+- It reuses the Java services: `DeviceBridge`, `OnlineWallpapers`, `Companion`, `HomeAssistant`, `AdBlock`, `NowPlayingService`, `HomeButtonService` and the rest.
+- Layout uses the same 1920 × 1080 stage. `Stage{}` sets the density so CSS pixels map one to one, and sizes are copied from `style.css`.
+- Preferences use the same JSON as `cleanframe.home.v1`, stored in SharedPreferences `shore_native`. On first start, a hidden WebView reads the old localStorage once and copies it across.
+- Text goes through `T()`, which reads `app/i18n/<lang>.js` from the assets, including the regex rules. New native text needs an entry in each file, just like web text.
+- Packaging copies `app/` into the APK without the web page itself (`index.html`, `main.js`, `style.css`, the device and weather scripts, `addons/`): see the `tvAssets` task in `android/app/build.gradle`.
+- The Home component changed from `MainActivity` to `HomeActivity`, so a TV that had Shore as its Home app asks again after the update.
 
 Reference TV: TCL 55C6KS, Google TV (Android TV 12). Other sets are listed on the wiki's [Verified devices](https://github.com/taynotfound/shore/wiki/Verified-devices).
 

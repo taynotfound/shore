@@ -20,6 +20,10 @@ Each input gets an icon from its name: a controller for *PlayStation* or *Xbox*,
 
 To change either, hold OK on the tile (*Rename*, *Icon*) or open *Settings › Inputs* and pick the input. *Name* offers common devices, and the [phone companion](Phone-companion)'s *Apps* tab takes any name you type.
 
+## An input shows an error
+
+Some TVs, especially modded AOSP boards, offer more than one app that can open an input, and the default one may show an error. Pick another under *Settings › Inputs › Opens inputs with*. The problem report lists these apps.
+
 ## No tile for a device?
 
 See [Troubleshooting](Troubleshooting#an-hdmi-device-has-no-tile).

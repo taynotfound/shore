@@ -102,6 +102,12 @@ final class Diagnostics {
             am.getMemoryInfo(m);
             b.append("Memory ").append(m.availMem >> 20).append(" MB free of ").append(m.totalMem >> 20).append(" MB").append(m.lowMemory ? ", low" : "").append('\n');
         }
+        try {
+            android.content.Intent view = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.media.tv.TvContract.buildChannelUriForPassthroughInput("x"));
+            b.append("Input apps");
+            for (android.content.pm.ResolveInfo r : c.getPackageManager().queryIntentActivities(view, 0)) b.append(' ').append(r.activityInfo.packageName).append('/').append(r.activityInfo.name);
+            b.append(", picked ").append(c.getSharedPreferences("inputs", Context.MODE_PRIVATE).getString("app", "default")).append('\n');
+        } catch (Exception ignored) { }
         b.append("Language ").append(Locale.getDefault().toLanguageTag()).append("\n\n");
 
         b.append("== Shore's own record (newest first) ==\n");

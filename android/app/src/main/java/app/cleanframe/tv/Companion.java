@@ -45,13 +45,15 @@ import java.util.concurrent.Executors;
  * The page itself (HTML, CSS, icons, manifest) ships in the APK under assets/companion/.
  * Uploaded JPEG, PNG, WebP, GIF and MP4 files land in files/phone/ and become the "My photos" source.
  */
-final class Companion {
+public final class Companion {
     interface Listener { void changed(int count); }
     interface Commands {
-        /** Applies a setting chosen on the phone; MainActivity hands it to the page. */
+        /** Applies a setting chosen on the phone; HomeActivity hands it to Shore. */
         void set(String axis, String value);
         /** A settings backup from the phone, already checked to be a Shore backup. */
         void restore(String json);
+        /** A theme pasted on the phone (a community entry or Share this look's JSON); the TV keeps only Look settings. */
+        void theme(String json);
         /** Text from the phone keyboard while Shore is in front: it goes to Shore's Search. */
         void type(String text, boolean enter);
     }
@@ -340,9 +342,23 @@ final class Companion {
                 if (text != null && text.length() > 2000) { send(out, 400, "application/json", "{\"error\":\"size\"}"); return; }
                 Commands c = commands;
                 String failed = "";
-                if (MainActivity.front && c != null) c.type(text == null ? "" : text, enter);
+                if (Shell.front && c != null) c.type(text == null ? "" : text, enter);
                 else failed = PhoneKeyboardService.type(text, enter);
                 send(out, failed.isEmpty() ? 200 : 409, "application/json", failed.isEmpty() ? "{\"ok\":true}" : new JSONObject().put("error", failed).toString());
+                return;
+            }
+            if (method.equals("POST") && api.equals("theme")) {
+                if (length <= 0 || length > 16384) { send(out, 413, "application/json", "{\"error\":\"size\"}"); return; }
+                byte[] body = new byte[(int) length];
+                for (int got = 0, n; got < body.length; got += n) if ((n = in.read(body, got, body.length - got)) < 0) throw new IOException("Body cut short");
+                String text = new String(body, StandardCharsets.UTF_8);
+                int a = text.indexOf('{'), b = text.lastIndexOf('}');
+                Commands c = commands;
+                if (a < 0 || b <= a) { send(out, 400, "application/json", "{\"error\":\"json\"}"); return; }
+                try { new JSONObject(text.substring(a, b + 1)); } catch (Exception e) { send(out, 400, "application/json", "{\"error\":\"json\"}"); return; }
+                if (c == null || state.isEmpty()) { send(out, 503, "application/json", "{\"offline\":true}"); return; }
+                c.theme(text.substring(a, b + 1));
+                send(out, 200, "application/json", "{\"ok\":true}");
                 return;
             }
             // Home Assistant add-on: the address and token come in the body (never the URL) and are never sent back.
@@ -389,7 +405,7 @@ final class Companion {
         File[] all = files();
         for (int i = all.length - 1; i >= 0; i--) photos.put(all[i].getName());
         return new JSONObject().put("name", "Shore").put("install", PAIR_URL).put("count", all.length).put("max", MAX_FILES).put("place", place()).put("feed", feed()).put("calendar", calendar()).put("photos", photos)
-                .put("keyboard", PhoneKeyboardService.on()).put("front", MainActivity.front).put("ha", HomeAssistant.get(context).summary()).put("adblock", AdBlock.get(context).summary()).toString();
+                .put("keyboard", PhoneKeyboardService.on()).put("front", Shell.front).put("ha", HomeAssistant.get(context).summary()).put("adblock", AdBlock.get(context).summary()).toString();
     }
 
     private void asset(OutputStream out, String name) throws IOException {

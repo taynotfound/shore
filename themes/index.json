@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "id": "fjord",
+      "name": "Fjord",
+      "author": "Shore",
+      "description": "Cool glass over the mountains, thin clock in the middle",
+      "look": { "bg": "photo", "layout": "dock", "lstyle": "glass", "material": "frost", "tint": "cool", "font": "inter", "apps": "icons", "controls": "icons", "cpos": "center", "csize": "huge", "cweight": "thin", "cdate": "on" },
+      "wallpaper": "alpine"
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "author": "Shore",
+      "description": "Warm Stage with the weather",
+      "look": { "bg": "dark", "layout": "stage", "material": "frost", "tint": "warm", "font": "sora", "apps": "icons", "controls": "icons", "cweather": "on" }
+    },
+    {
+      "id": "broadsheet",
+      "name": "Broadsheet",
+      "author": "Shore",
+      "description": "A quiet list in serif type, like a newspaper",
+      "look": { "bg": "light", "layout": "list", "focus": "type", "tint": "warm", "font": "newsreader", "apps": "text", "controls": "text", "csize": "large", "cdate": "on" }
+    },
+    {
+      "id": "arcade",
+      "name": "Arcade",
+      "author": "Shore",
+      "description": "Console on a night photo",
+      "look": { "bg": "photo", "layout": "console", "tint": "cool", "font": "spacegrotesk", "apps": "icons", "controls": "icons", "cweather": "on" },
+      "wallpaper": "night"
+    },
+    {
+      "id": "golden-hour",
+      "name": "Golden hour",
+      "author": "Shore",
+      "description": "Shelf with rose glass on a sunset",
+      "look": { "bg": "photo", "layout": "dock", "lstyle": "shelf", "material": "tint", "tint": "rose", "font": "outfit", "apps": "both", "controls": "icons" },
+      "wallpaper": "golden"
+    }
+  ]
+}
