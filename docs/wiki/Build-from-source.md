@@ -52,7 +52,7 @@ Then open [localhost:4795/home/](http://localhost:4795/home/). Run `npm run chec
 | `app/device-android.js` | Android adapter: apps, inputs, wallpapers, remote buttons |
 | `app/addons/` | Add-ons, fetched only when switched on |
 | `app/i18n.js`, `app/i18n/` | Translations |
-| `android/` | Java shell: WebView, app and input bridge, Home button service, wallpaper and Top Shelf downloaders, the phone companion server and page |
+| `android/` | Native TV app (Kotlin and Jetpack Compose) plus Java services: app and input bridge, Home button service, wallpaper and Top Shelf downloaders, the phone companion server and page |
 | `site/` | The [website](https://taynotfound.github.io/shore/) and the installable phone companion page |
 | `debloat/` | Optional, reversible debloat list and script |
 | `docs/` | Developer notes; [`docs/README.md`](https://github.com/taynotfound/shore/blob/main/docs/README.md) says which to read |

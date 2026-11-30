@@ -24,6 +24,10 @@
 
 Every setting from the TV's own Settings, grouped the same way, as buttons and switches. Changes apply on the TV at once, as if chosen with the remote, and *Start the screensaver now* is one tap. Shore must be open on the TV (in front or behind another app).
 
+## Theme
+
+Paste a community theme, or the look from a *Share this look* issue, and *Apply on TV*. The TV keeps only its Look settings.
+
 ## Apps
 
 Reorder Home with the arrows, remove an app, or add one of the other installed apps. Name your HDMI inputs here too.

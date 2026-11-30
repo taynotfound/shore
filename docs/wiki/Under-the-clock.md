@@ -40,7 +40,7 @@ Google TV hides the Notification access page on some builds; see [Troubleshootin
 
 ## Weather effects
 
-An [add-on](Add-ons). Draws the current weather over the photo: rain, a light drizzle, snow, drifting fog, or a storm with the odd flash of lightning. Clear and cloudy skies leave the photo alone. They need Weather on and a Photo background, follow night dimming, and pause whenever Home is not on screen. The layers are pre-drawn and only slide, so the TV never redraws or blurs the photo for them.
+An [add-on](Add-ons). Draws the current weather over the photo: rain, a light drizzle, snow, drifting fog, or a storm with the odd flash of lightning. Clear and cloudy skies leave the photo alone. They need Weather on and a Photo background, follow night dimming, and pause whenever Home is not on screen. They draw only at the Full performance tier. From 20 December to 2 January a light snow falls when the sky brings nothing else, and fireworks greet the New Year from 23:58 to 00:15. The layers are pre-drawn and only slide, so the TV never redraws or blurs the photo for them.
 
 ## Widgets
 

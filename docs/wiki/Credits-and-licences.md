@@ -3,6 +3,7 @@
 - CleanFrame by [Nathan Clark](https://github.com/nthnclrk/CleanFrame), MIT. Shore is a fork of it and keeps the original [licence](https://github.com/taynotfound/shore/blob/main/LICENSE) and [third-party notices](https://github.com/taynotfound/shore/blob/main/THIRD_PARTY_NOTICES.md). Shore is not affiliated with the original CleanFrame project.
 - Android TV port and TCL additions: Shore contributors, MIT.
 - Home Assistant add-on: [mozthewah](https://github.com/mozthewah).
+- The Console and Stage themes were inspired by [axon-launcher](https://github.com/axon05/axon-launcher)'s Switch-style theme. No code or artwork is taken from it.
 - Shore name, icon and website: this fork.
 - App logos: [Simple Icons](https://simpleicons.org) (CC0) and public-domain wordmarks from Wikimedia Commons; see `app/assets/icons/SOURCES.json`. Trademarks belong to their owners.
 - Fonts: SIL Open Font License; see `app/assets/fonts/`.

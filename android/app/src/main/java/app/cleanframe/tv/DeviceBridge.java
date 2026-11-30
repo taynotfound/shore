@@ -25,12 +25,12 @@ import java.util.List;
 import java.util.Set;
 
 /** Implements the interface's device calls (see device-android.js) with public Android intents. */
-final class DeviceBridge {
+public final class DeviceBridge {
     private final Context context;
     private final Activity activity; // null for the remote-button service and the screensaver
     private final PackageManager pm;
     private final OnlineWallpapers online;
-    private final TopShelf topShelf;
+    final TopShelf topShelf; // Kotlin Home reads its images
     private final Companion phone;
 
     DeviceBridge(Context context) { this(context, null, null, null); }
@@ -299,7 +299,7 @@ final class DeviceBridge {
 
     /** The page has painted Home: the native start screen can go. */
     @JavascriptInterface
-    public void pageReady() { if (activity instanceof MainActivity) activity.runOnUiThread(((MainActivity) activity)::hideCurtain); }
+    public void pageReady() { }
 
     /** Continue watching: {allowed, items}. */
     @JavascriptInterface
@@ -373,11 +373,41 @@ final class DeviceBridge {
         return out.toString();
     }
 
-    /** Switches the TV to a physical input through the system TV app. */
+    /**
+     * Switches the TV to a physical input through the system TV app, or the app the owner picked:
+     * modded AOSP TVs may list several and the default one can show an error instead.
+     */
     @JavascriptInterface
     public boolean openInput(String id) {
         if (id == null || id.isEmpty()) return false;
-        return start(new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id)));
+        Intent view = new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id));
+        ComponentName picked = ComponentName.unflattenFromString(inputApp());
+        if (picked != null && start(new Intent(view).setComponent(picked))) return true;
+        return start(view);
+    }
+
+    /** JSON array of {id: "package/class", name} for every app that can open a physical input. */
+    @JavascriptInterface
+    public String inputApps() {
+        JSONArray out = new JSONArray();
+        Intent view = new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput("x"));
+        for (ResolveInfo info : pm.queryIntentActivities(view, 0)) {
+            try {
+                CharSequence label = info.loadLabel(pm);
+                out.put(new JSONObject().put("id", new ComponentName(info.activityInfo.packageName, info.activityInfo.name).flattenToShortString())
+                        .put("name", label == null ? info.activityInfo.packageName : label.toString()));
+            } catch (Exception ignored) { }
+        }
+        return out.toString();
+    }
+
+    /** The app picked to open inputs, or "" for the TV's default. */
+    @JavascriptInterface
+    public String inputApp() { return context.getSharedPreferences("inputs", Context.MODE_PRIVATE).getString("app", ""); }
+
+    @JavascriptInterface
+    public void setInputApp(String component) {
+        context.getSharedPreferences("inputs", Context.MODE_PRIVATE).edit().putString("app", component == null ? "" : component).apply();
     }
 
     /** {service, learning, keys:[{code, name, action}]}: whether the button service is on, a learn step is waiting, and the saved assignments. */
@@ -428,6 +458,29 @@ final class DeviceBridge {
         return start(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) || settings();
     }
 
+    /**
+     * Ends the cached background processes of every launchable app and returns the memory freed, in MB.
+     * Android only allows this for apps not on screen and not playing; some restart their services soon after.
+     */
+    @JavascriptInterface
+    public long closeBackgroundApps() {
+        android.app.ActivityManager am = (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (am == null) return -1;
+        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+        am.getMemoryInfo(m);
+        long before = m.availMem;
+        try {
+            JSONArray list = new JSONArray(apps());
+            for (int i = 0; i < list.length(); i++) {
+                String pkg = list.getJSONObject(i).optString("appId");
+                if (!pkg.isEmpty() && !pkg.equals(context.getPackageName())) am.killBackgroundProcesses(pkg);
+            }
+        } catch (Exception e) { return -1; }
+        try { Thread.sleep(600); } catch (InterruptedException ignored) { } // Android hands the memory back a moment later
+        am.getMemoryInfo(m);
+        return Math.max(0, (m.availMem - before) >> 20);
+    }
+
     @JavascriptInterface
     public boolean settings() {
         return start(new Intent(Settings.ACTION_SETTINGS));
@@ -451,13 +504,13 @@ final class DeviceBridge {
 
     /** Remote-button action: bring Shore to the front with its own screensaver running. */
     public boolean screensaver() {
-        return start(new Intent(context, MainActivity.class).putExtra(MainActivity.EXTRA_SAVER, true)
+        return start(new Intent(context, HomeActivity.class).putExtra(Shell.EXTRA_SAVER, true)
                 .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
     }
 
     /** True once if Shore was opened to show its screensaver (remote button), so the page can start it. */
     @JavascriptInterface
-    public boolean saverRequested() { return MainActivity.takeSaverRequest(); }
+    public boolean saverRequested() { return false; }
 
     /** Keeps the TV's own screensaver away while Shore's screensaver is enabled and Shore is in front. */
     @JavascriptInterface

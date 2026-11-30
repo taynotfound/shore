@@ -3,6 +3,8 @@
 
     <!-- Online wallpaper sources (NASA, Bing, Wikimedia, Picsum, Unsplash), and the Home Assistant add-on on the home network. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Settings › Performance › Close background apps. Never stops the app on screen. -->
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <!-- In-app updates: hands a verified release APK to Android's installer, which asks the owner to confirm. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Continue watching: reads the rows apps publish to the system's Watch Next list. -->
@@ -29,6 +31,11 @@
             <category android:name="android.intent.category.HOME" />
         </intent>
         <!-- Icon packs (ADW/Nova/Projectivy format): Shore reads their appfilter.xml and drawables. -->
+        <!-- Apps that open HDMI inputs: some modded TVs offer several, and only one works. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:host="android.media.tv" />
+        </intent>
         <intent><action android:name="org.adw.launcher.THEMES" /></intent>
         <intent><action android:name="com.novalauncher.THEME" /></intent>
         <intent><action android:name="com.teslacoilsw.launcher.THEME" /></intent>
@@ -48,8 +55,9 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:theme="@style/CleanFrame">
 
+        <!-- The native Home (Kotlin + Compose). -->
         <activity
-            android:name=".MainActivity"
+            android:name=".HomeActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:stateNotNeeded="true"
@@ -70,6 +78,8 @@
 
         <!-- Answers from the package installer for in-app updates. -->
         <receiver android:name=".Updater$Status" android:exported="false" />
+        <!-- Sleep timer (Fun.kt): pauses playback and shows the screensaver. -->
+        <receiver android:name=".SleepReceiver" android:exported="false" />
 
         <!-- Optional: routes the remote's Home button to CleanFrame (Google TV ignores the default-home setting). -->
         <service

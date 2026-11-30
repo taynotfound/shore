@@ -14,10 +14,12 @@ Shore's settings are two columns of short pages. Up and Down move within a colum
 
 | Group | Pages |
 | --- | --- |
-| **Look** | Wallpaper, Home screen, Apps on Home, Style (focus, material, accent, glass) and Text |
+| **Look** | Themes, Wallpaper, Home screen, Apps on Home, Style (focus, material, accent, glass) and Text |
 | **When you're away** | Night and Screensaver |
 | **Clock and info** | Clock, Weather, Music and News |
 | **Shore** | Inputs, Phone, Performance, Add-ons and Google TV (Home, TV settings, remote buttons, setup and updates) |
+
+Shore on the TV runs as a native app. The previous web interface is no longer part of the APK.
 
 **Text**: eight open-licence fonts, with text weight and app-name size. **Clock**: 12- or 24-hour, optional date, four sizes and weights.
 

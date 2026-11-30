@@ -32,6 +32,10 @@ For a bug, describe the trigger, expected result and actual result. Include the 
 
 A pull request should explain the resulting behaviour, the checks run and any untested device result. Include a screenshot for visual changes. Check Dock, List and Shelf, single focus, panel Back behaviour and saved-preference recovery when relevant. The TV remote remains the final check for remote feel; browser throttling is only a comparison. New interface text needs an entry in each file in `app/i18n/`.
 
+## Share a theme
+
+Community themes live in [`themes/index.json`](themes/index.json); see [`themes/README.md`](themes/README.md). Open a pull request with your entry, or use *Share this look* on the TV, which opens a prefilled issue. `npm run check` validates the file.
+
 ## Device work and privacy
 
 Use your own TV and your own accounts. Each TV owner decides whether and when to permit interruptions or settings changes.

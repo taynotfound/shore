@@ -38,4 +38,4 @@ To undo, put back the value from the first command.
 
 ## Sleep timer
 
-*Settings › Night.* 30, 60, 90 or 120 minutes, then the TV switches off, even while another app is open. It needs the [Shore Home button](Home-button) in Accessibility. You can also give it a [remote button](Remote-buttons): each press moves to the next step.
+*Settings › Sleep timer*, or hold OK on the Screensaver button on Home. 15 minutes to 2 hours, then the TV switches off, even while another app is open. Switching off needs the [Shore Home button](Home-button) in Accessibility; without it, Shore pauses what's playing and shows the screensaver instead. You can also give it a [remote button](Remote-buttons): each press moves to the next step.
