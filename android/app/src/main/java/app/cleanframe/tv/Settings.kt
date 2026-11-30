@@ -87,12 +87,12 @@ class SettingsScreen : Screen() {
             var n = 0
             Column(Modifier.at(112f + c * 872f, 196f).width(824.dp)) {
                 groups.forEachIndexed { gi, g ->
-                    if (gi > 0) Box(Modifier.height(30.dp))
+                    if (gi > 0) Box(Modifier.height(18.dp))  // nine rows must end above the OK hint at y 968
                     Box(Modifier.height(46.dp).padding(start = 28.dp)) { Txt(g.head, 26f, ink.mute, 500, spacing = .2f, lineHeight = 36f) }
                     g.rows.forEachIndexed { ri, r ->
                         val here = n
                         if (ri > 0) Box(Modifier.height(6.dp))
-                        FocusRow(s, col == c && i == here, Modifier.size(824.dp, 72.dp)) { fg, mute ->
+                        FocusRow(s, col == c && i == here, Modifier.size(824.dp, 66.dp)) { fg, mute ->
                             Row(Modifier.fillMaxSize().padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Txt(r.label, 38f, fg, 500, spacing = -.6f, lineHeight = 46f)
                                 Txt(r.value, 28f, mute, 500, lineHeight = 36f, modifier = Modifier.weight(1f).padding(start = 32.dp), align = androidx.compose.ui.text.style.TextAlign.End)
