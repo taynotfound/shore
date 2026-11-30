@@ -6,6 +6,7 @@ Builds into docs/brand/:
   logo.svg, mark.svg    the mark with and without the wordmark
   banner.gif/.mp4       the banner as video, with a fade so it loops cleanly
   ad-landscape.mp4      1200x628 ad, ad-square.mp4 1080x1080 ad, plus .png stills
+  update-native.png     1280x400 README banner for the native release
 and site/social.png (1280x640) for link previews and the GitHub social preview.
 
 Needs Pillow, Node with Playwright (as for the browser checks) and ffmpeg.
@@ -17,8 +18,16 @@ from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT = os.path.join(ROOT, 'docs', 'brand')
 INK, DEEP, DEEP2, WARM = '#e3e6dc', '#0f161a', '#20303a', '#f2c58b'
-SCREENS = [('home-weather', 'Your apps and a calm picture'), ('nowplaying', 'Album art while music plays'), ('screensaver-mosaic', 'Its own screensaver')]
+# Native screenshots from the emulator (site/shots/native-*.jpg); the name is the theme shown.
+SCREENS = [('native-console', 'Console'), ('native-stage', 'Stage'), ('native-shelf', 'Golden hour')]
 CYCLE = 9.0  # seconds for the three screens
+
+def blurred(path):
+    """A small, heavily blurred copy for the glow behind a TV; blurring here avoids the SVG filter's banding."""
+    from PIL import ImageFilter
+    im = Image.open(path).convert('RGB').resize((96, 54), Image.LANCZOS).filter(ImageFilter.GaussianBlur(7)).resize((384, 216), Image.BICUBIC)
+    buf = io.BytesIO(); im.save(buf, 'JPEG', quality=80)
+    return base64.b64encode(buf.getvalue()).decode()
 
 def b64(path, size=None, q=72):
     if size is None:
@@ -67,9 +76,19 @@ text{{font-family:Manrope,sans-serif;fill:{INK}}}
 {".all{animation:outro .7s ease 11.3s both}@keyframes outro{to{opacity:0}}" if video else ""}
 </style>'''
 
-def tv(x, y, w, h, thumbs, caption_y=None, caption_size=22):
+def tv(x, y, w, h, thumbs, caption_y=None, caption_size=22, glow=None):
     r = max(10, w * 0.022)
-    out = f'<g class="tv"><rect x="{x - 8:.1f}" y="{y - 8:.1f}" width="{w + 16:.1f}" height="{h + 16:.1f}" rx="{r + 6:.1f}" fill="#0a0f12" stroke="rgba(255,255,255,.12)"/>'
+    out = ''
+    if glow:  # the screen's own colours, blurred behind the TV, like Shore's App colour glow
+        gx, gy, gw, gh = x - w * .14, y - h * .02, w * 1.28, h * 1.22
+        out += (f'<defs><radialGradient id="gg{int(w)}"><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>'
+                f'<mask id="gm{int(w)}"><rect x="{gx:.1f}" y="{gy:.1f}" width="{gw:.1f}" height="{gh:.1f}" fill="url(#gg{int(w)})"/></mask></defs>'
+                f'<g class="tv" opacity=".75" mask="url(#gm{int(w)})">')
+        for i, data in enumerate(glow):
+            delay = i * CYCLE / 3 - CYCLE * 0.08 + 1.0
+            out += f'<g class="scr" style="animation-delay:{delay:.2f}s"><image href="data:image/jpeg;base64,{data}" x="{gx:.1f}" y="{gy:.1f}" width="{gw:.1f}" height="{gh:.1f}" preserveAspectRatio="none"/></g>'
+        out += '</g>'
+    out += f'<g class="tv"><rect x="{x - 8:.1f}" y="{y - 8:.1f}" width="{w + 16:.1f}" height="{h + 16:.1f}" rx="{r + 6:.1f}" fill="#0a0f12" stroke="rgba(255,255,255,.12)"/>'
     out += f'<clipPath id="tvclip{int(w)}"><rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r:.1f}"/></clipPath><g clip-path="url(#tvclip{int(w)})">'
     for i, (data, _) in enumerate(thumbs):
         delay = i * CYCLE / 3 - CYCLE * 0.08 + 1.0
@@ -82,7 +101,25 @@ def tv(x, y, w, h, thumbs, caption_y=None, caption_size=22):
             out += f'<text class="cap" x="{x + w / 2:.1f}" y="{caption_y:.1f}" text-anchor="middle" font-size="{caption_size}" font-weight="500" fill-opacity=".72" style="animation-delay:{delay:.2f}s">{cap}</text>'
     return out
 
-def chips(x, y, size, anchor='start', items=('Screensaver', 'Album art', 'Weather', 'Phone companion')):
+def remote(x, y, size, anchor='start'):
+    """The theme names as pills; the one on screen is a solid ivory tile, Shore's own focus."""
+    names = [n for _, n in SCREENS]
+    widths = [len(t) * size * 0.58 + size * 1.8 for t in names]
+    total = sum(widths) + size * 0.5 * (len(names) - 1)
+    out = ''
+    for i in range(len(names)):
+        delay = i * CYCLE / 3 - CYCLE * 0.08 + 1.0
+        cx = x - total / 2 if anchor == 'middle' else x
+        out += f'<g class="cap" style="animation-delay:{delay:.2f}s">'
+        for n, (t, w) in enumerate(zip(names, widths)):
+            on = n == i
+            out += f'<rect x="{cx:.1f}" y="{y:.1f}" width="{w:.1f}" height="{size * 2.2:.1f}" rx="{size * 1.1:.1f}" fill="{INK if on else "none"}" stroke="{"none" if on else "rgba(255,255,255,.2)"}" stroke-width="1.5"/>'
+            out += f'<text x="{cx + w / 2:.1f}" y="{y + size * 1.47:.1f}" text-anchor="middle" font-size="{size}" font-weight="{700 if on else 500}" style="fill:{DEEP if on else INK}" fill-opacity="{1 if on else .72}">{t}</text>'
+            cx += w + size * 0.5
+        out += '</g>'
+    return out
+
+def chips(x, y, size, anchor='start', items=('Seven themes', 'Kids mode', 'Weather', 'Phone companion')):
     out, cx = '<g class="chips">', x
     widths = [len(t) * size * 0.56 + size * 1.5 for t in items]
     total = sum(widths) + size * 0.5 * (len(items) - 1)
@@ -108,7 +145,8 @@ def banner(thumbs, video=False):
     body += '<text class="word" x="246" y="176" font-size="92" font-weight="300" letter-spacing="-2">Shore</text>'
     body += '<text class="tag" x="84" y="262" font-size="29" font-weight="400" fill-opacity=".78">A calm home screen for Google TV</text>'
     body += chips(84, 300, 17)
-    body += tv(700, 46, 512, 288, thumbs, caption_y=372, caption_size=19)
+    body += tv(700, 40, 512, 288, thumbs, glow=False)
+    body += remote(956, 350, 15, anchor='middle')
     return svg(w, h, body, video)
 
 def landscape(thumbs, w=1200, h=628, video=False):
@@ -117,9 +155,10 @@ def landscape(thumbs, w=1200, h=628, video=False):
     body += '<text class="word" x="202" y="150" font-size="80" font-weight="300" letter-spacing="-2">Shore</text>'
     body += '<text class="tag" x="72" y="236" font-size="40" font-weight="300" letter-spacing="-.6">A calm home screen</text>'
     body += '<text class="tag" x="72" y="286" font-size="40" font-weight="300" letter-spacing="-.6">for Google TV.</text>'
-    body += f'<text class="chips" x="72" y="{h - 64}" font-size="20" font-weight="500" fill-opacity=".6">Free and open source · github.com/taynotfound/shore</text>'
-    body += chips(72, 330, 16, items=('Screensaver', 'Album art', 'Weather'))
-    body += tv(560, 118, 576, 324, thumbs, caption_y=500, caption_size=20)
+    body += '<text class="tag" x="72" y="338" font-size="22" font-weight="500" fill-opacity=".72">Now native, with seven themes.</text>'
+    body += f'<text class="chips" x="72" y="{h - 64}" font-size="20" font-weight="500" fill-opacity=".6">Free and open source. github.com/taynotfound/shore</text>'
+    body += tv(548, 96, 600, 338, thumbs, glow=GLOW)
+    body += remote(848, 478, 17, anchor='middle')
     return svg(w, h, body, video)
 
 def square(thumbs, video=False):
@@ -128,9 +167,27 @@ def square(thumbs, video=False):
     body += mark(424, 196, 52)
     body += '<text class="word" x="520" y="226" font-size="104" font-weight="300" letter-spacing="-2.6" text-anchor="start">Shore</text>'
     body += '<text class="tag" x="540" y="356" font-size="50" font-weight="300" letter-spacing="-.8" text-anchor="middle">A calm home screen for Google TV.</text>'
-    body += chips(540, 400, 20, anchor='middle')
-    body += tv(100, 520, 880, 495, thumbs)
+    body += '<text class="chips" x="540" y="416" font-size="26" font-weight="500" fill-opacity=".72" text-anchor="middle">Now native, with seven themes. Free and open source.</text>'
+    body += tv(110, 470, 860, 484, thumbs, glow=GLOW)
+    body += remote(540, 996, 22, anchor='middle')
     return svg(w, h, body, video)
+
+def update(thumbs):
+    """README banner for the native release: the news on the left, three themes fanned out on the right."""
+    w, h = 1280, 400
+    body = background(w, h, 980, 210, 420)
+    body += mark(104, 92, 22)
+    body += '<text class="word" x="150" y="104" font-size="34" font-weight="300" letter-spacing="-.6">Shore 0.8.110</text>'
+    body += '<text class="tag" x="72" y="200" font-size="58" font-weight="300" letter-spacing="-1.6">Now a native app</text>'
+    body += '<text class="tag" x="72" y="258" font-size="22" font-weight="400" fill-opacity=".76">Rebuilt in Kotlin and Jetpack Compose: it starts faster,</text>'
+    body += '<text class="tag" x="72" y="290" font-size="22" font-weight="400" fill-opacity=".76">moves more smoothly, and keeps all your settings.</text>'
+    body += chips(72, 324, 15, items=('Seven themes', 'Community themes', 'Kids mode', 'Jump back in'))
+    for i, (data, _) in enumerate(thumbs):
+        x, y, tw, th = 716 + i * 74, 40 + i * 56, 400, 225
+        body += (f'<g class="tv"><rect x="{x - 6}" y="{y - 6}" width="{tw + 12}" height="{th + 12}" rx="14" fill="#0a0f12" stroke="rgba(255,255,255,.14)"/>'
+                 f'<clipPath id="u{i}"><rect x="{x}" y="{y}" width="{tw}" height="{th}" rx="9"/></clipPath>'
+                 f'<image clip-path="url(#u{i})" href="data:image/jpeg;base64,{data}" x="{x}" y="{y}" width="{tw}" height="{th}" preserveAspectRatio="xMidYMid slice"/></g>')
+    return svg(w, h, body, False)
 
 def render(svg_path, out_base, w, h, seconds, fps, gif_width=None, still_at=6.0):
     frames = tempfile.mkdtemp(prefix='shore-brand-')
@@ -149,6 +206,8 @@ def render(svg_path, out_base, w, h, seconds, fps, gif_width=None, still_at=6.0)
 def main():
     os.makedirs(OUT, exist_ok=True)
     shots = os.path.join(ROOT, 'site', 'shots')
+    global GLOW
+    GLOW = [blurred(os.path.join(shots, n + '.jpg')) for n, _ in SCREENS]
     small = [(b64(os.path.join(shots, n + '.jpg'), (640, 360), 74), c) for n, c in SCREENS]
     large = [(b64(os.path.join(shots, n + '.jpg'), (1280, 720), 82), c) for n, c in SCREENS]
     open(os.path.join(OUT, 'banner.svg'), 'w').write(banner(small))
@@ -164,6 +223,11 @@ def main():
     frames = tempfile.mkdtemp(prefix='shore-social-')
     subprocess.run(['node', os.path.join(os.path.dirname(__file__), 'render_frames.mjs'), social, frames, '1280', '640', '0', '1', '6.0'], check=True, cwd=ROOT)
     shutil.copy(os.path.join(frames, 'still.png'), os.path.join(ROOT, 'site', 'social.png'))
+    shutil.rmtree(frames)
+    news = os.path.join(tmp, 'update.svg'); open(news, 'w').write(update(small))
+    frames = tempfile.mkdtemp(prefix='shore-update-')
+    subprocess.run(['node', os.path.join(os.path.dirname(__file__), 'render_frames.mjs'), news, frames, '1280', '400', '0', '1', '6.0'], check=True, cwd=ROOT)
+    shutil.copy(os.path.join(frames, 'still.png'), os.path.join(OUT, 'update-native.png'))
     shutil.rmtree(frames); shutil.rmtree(tmp)
 
 if __name__ == '__main__':

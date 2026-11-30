@@ -10,6 +10,8 @@
 
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-ff5e5b?logo=kofi&logoColor=white)](https://ko-fi.com/taygotkofi) [![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/taynotfound) [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/z6C4Mj9VPK)
 
+<a href="https://github.com/taynotfound/shore/releases/latest"><img src="docs/brand/update-native.png" width="100%" alt="Shore 0.8.110: now a native app, rebuilt in Kotlin and Jetpack Compose, with seven themes, community themes, Kids mode and Jump back in"></a>
+
 ![Shore's Home screen: the time, the weather, one headline and a dock of apps over a photo of the Golden Gate Bridge](site/shots/home-news.jpg)
 
 </div>

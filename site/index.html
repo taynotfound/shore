@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shore, a home screen for Google TV</title>
-<meta name="description" content="Shore replaces the Google TV home screen with your apps, your HDMI devices and a photo you chose, plus the time, the weather and a headline. Free and open source.">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f2f4f0" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1416" media="(prefers-color-scheme: dark)">
+<title>Shore, a calm home screen for Google TV</title>
+<meta name="description" content="Shore is a free, open-source home screen for Google TV and Android TV: your apps, your HDMI devices and a photo you chose, in seven themes. Now a native app.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0f161a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef0ea" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://taynotfound.github.io/shore/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Shore, a home screen for Google TV">
-<meta property="og:description" content="Your apps, your HDMI devices and a photo you chose, with the time in the corner.">
+<meta property="og:title" content="Shore, a calm home screen for Google TV">
+<meta property="og:description" content="Your apps, your HDMI devices and a photo you chose, in seven themes. Free and open source.">
 <meta property="og:image" content="https://taynotfound.github.io/shore/social.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
@@ -24,21 +24,22 @@
 @font-face{font-family:Manrope;src:url(manrope-cyrillic.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:Manrope;src:url(manrope-latin-ext.woff2) format("woff2");font-weight:200 800;font-display:swap;unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
-/* Shore's own colours (docs/brand): ivory on a deep blue-grey, one warm accent. Light is the same family, turned over. */
+/* Shore's brand colours (scripts/brand/make_brand.py): ivory on deep blue-grey, amber only where something has focus.
+   Dark first, because a TV is mostly watched with the lights low. */
 :root{
-  color-scheme:light dark;
-  --ground:#f2f4f0;--ground-2:#e6ebe4;--ink:#111b20;--mute:#42525a;--faint:#4a5b63;
-  --line:rgba(17,27,32,.14);--line-2:rgba(17,27,32,.5);
-  --solid:#111b20;--solid-ink:#f4f2ec;--accent:#8a5416;
-  --veil:rgba(242,244,240,.82);--shadow:rgba(10,24,32,.34);
+  color-scheme:dark light;
+  --ground:#0f161a;--raised:#172127;--deep:#0a0f12;
+  --ink:#ece9e0;--mute:rgba(236,233,224,.74);--faint:rgba(236,233,224,.6);
+  --line:rgba(236,233,224,.13);
+  --tile:#ece9e0;--tile-ink:#10181c;--amber:#f2c58b;
   --ease:cubic-bezier(.2,.7,.2,1);
-  --gutter:clamp(16px,4vw,40px);
+  --gutter:clamp(16px,4.5vw,56px);
 }
-@media (prefers-color-scheme:dark){:root{
-  --ground:#0f1416;--ground-2:#161e22;--ink:#f3f1ea;--mute:rgba(243,241,234,.78);--faint:rgba(243,241,234,.62);
-  --line:rgba(243,241,234,.14);--line-2:rgba(243,241,234,.5);
-  --solid:#f3f1ea;--solid-ink:#13181b;--accent:#f2c58b;
-  --veil:rgba(15,20,22,.7);--shadow:rgba(0,0,0,.6);
+@media (prefers-color-scheme:light){:root{
+  --ground:#eef0ea;--raised:#e2e7df;--deep:#121a1e;
+  --ink:#111b20;--mute:#3c4b52;--faint:#4f5f66;
+  --line:rgba(17,27,32,.15);
+  --tile:#111b20;--tile-ink:#f3f1ea;--amber:#8a5416;
 }}
 
 *{box-sizing:border-box}
@@ -46,292 +47,337 @@ html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:500 17px/1.65 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
 img{display:block;max-width:100%;height:auto}
 p{margin:0 0 1em}
-h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}
-a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em}
+h1,h2,h3{margin:0;text-wrap:balance}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.22em}
 a:hover{text-decoration-thickness:2px}
-::selection{background:var(--accent);color:var(--ground)}
-:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
-code{font:500 .86em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--ground-2);padding:.15em .45em;border-radius:6px;overflow-wrap:anywhere}
-.skip{position:absolute;left:var(--gutter);top:-80px;z-index:10;padding:10px 16px;border-radius:999px;background:var(--solid);color:var(--solid-ink);font-weight:600;text-decoration:none}
+::selection{background:var(--amber);color:var(--deep)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:8px}
+code{font:500 .88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{margin:.6em 0 0;padding:12px 16px;border-radius:12px;background:var(--raised);overflow-x:auto}
+.skip{position:absolute;left:var(--gutter);top:-80px;z-index:20;padding:10px 18px;border-radius:999px;background:var(--tile);color:var(--tile-ink);font-weight:700;text-decoration:none}
 .skip:focus{top:12px}
-.wrap{width:min(100%,1120px);margin-inline:auto;padding-inline:var(--gutter)}
+.wrap{width:min(100%,1240px);margin-inline:auto;padding-inline:var(--gutter)}
 
-/* Buttons: solid is Shore's focused tile, ghost is an outline. */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;font-size:16px;font-weight:600;line-height:1.2;text-decoration:none;white-space:nowrap;transition:background-color 140ms linear,color 140ms linear,box-shadow 140ms linear}
-.btn svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.btn-solid{background:var(--solid);color:var(--solid-ink)}
-.btn-solid:hover{box-shadow:0 0 0 4px var(--line);text-decoration:none}
-.btn-ghost{box-shadow:inset 0 0 0 1.5px var(--line-2)}
-.btn-ghost:hover{background:var(--ground-2);text-decoration:none}
-.btn-sm{min-height:44px;padding:0 20px;font-size:15px}
+/* Buttons borrow Shore's own focus: a solid ivory tile with dark text. */
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 26px;border-radius:999px;font-size:16.5px;font-weight:700;line-height:1.2;text-decoration:none;white-space:nowrap;transition:transform .2s var(--ease),background-color .2s}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.btn-tile{background:var(--tile);color:var(--tile-ink)}
+.btn-tile:hover{transform:scale(1.04)}
+.btn-line{box-shadow:inset 0 0 0 1.5px var(--line);color:var(--ink)}
+.btn-line:hover{box-shadow:inset 0 0 0 1.5px var(--mute)}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 0}
 
-/* Top bar sits over the hero's backdrop. */
-.topbar{position:absolute;inset:0 0 auto;z-index:2}
-.bar{display:flex;align-items:center;gap:24px;min-height:72px}
-.brand{display:inline-flex;align-items:center;gap:10px;min-height:44px;margin-right:auto;font-size:21px;font-weight:700;letter-spacing:-.02em;text-decoration:none}
-.brand svg{width:34px;height:30px;fill:currentColor}
-.bar nav{display:flex;gap:4px}
-.bar nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;font-size:15px;text-decoration:none;color:var(--mute);transition:background-color 140ms linear,color 140ms linear}
-.bar nav a:hover{background:var(--solid);color:var(--solid-ink)}
+/* Top bar */
+.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--ground) 84%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:28px;min-height:68px}
+.brand{display:inline-flex;align-items:center;gap:12px;font-size:23px;font-weight:300;letter-spacing:-.02em;text-decoration:none}
+.brand svg{width:34px;height:29px;fill:currentColor}
+.bar nav{display:flex;gap:24px;margin-left:auto;font-size:15.5px}
+.bar nav a{color:var(--mute);text-decoration:none}
+.bar nav a:hover{color:var(--ink)}
+.bar .btn{min-height:42px;padding:0 20px;font-size:15px}
 
-/* Hero: the TV's own pre-blurred photo panel under a veil, then the product itself. */
-.hero{background:linear-gradient(var(--veil),var(--ground) 94%),url(bridge-panel.jpg) center top/cover no-repeat,var(--ground);padding-bottom:clamp(40px,6vw,72px)}
-.hero-text{padding-top:calc(72px + clamp(32px,6vw,88px));text-align:center}
-.hero h1{max-width:15ch;margin-inline:auto;font-size:clamp(40px,7.4vw,92px);line-height:1.04;letter-spacing:-.035em}
-.lede{max-width:34em;margin:clamp(18px,2.4vw,28px) auto 0;font-size:clamp(17px,1.7vw,21px);line-height:1.55;color:var(--mute)}
-.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:clamp(24px,3vw,36px) 0 0}
-.fine{margin:20px auto 0;max-width:46em;font-size:14.5px;line-height:1.6;color:var(--faint)}
-.fine a{color:var(--mute)}
-.tv{margin:clamp(36px,5vw,64px) auto 0;width:min(100%,1080px)}
-.tv figcaption{margin-top:14px;text-align:center}
-.shot{overflow:hidden;border-radius:clamp(10px,1.6vw,18px);background:#0b0f11;box-shadow:0 0 0 1px var(--line),0 28px 60px -24px var(--shadow)}
-.shot img{width:100%}
-figcaption{margin-top:10px;font-size:14px;line-height:1.5;color:var(--faint)}
-@media (prefers-reduced-motion:no-preference){.tv{animation:rise .8s var(--ease) both}@keyframes rise{from{transform:translateY(20px)}}}
+/* Hero: a TV in a dark room. The glow behind it takes the colour of whatever is on screen, like Shore's App colour glow. */
+.hero{position:relative;overflow:hidden;padding:clamp(40px,6vw,72px) 0 clamp(56px,8vw,104px);isolation:isolate}
+.ambient{position:absolute;inset:auto -10% 0;height:70%;z-index:-1;background:center/cover no-repeat;filter:blur(90px) saturate(1.5);opacity:.55;transform:scale(1.1);transition:background-image .6s}
+@media (prefers-color-scheme:light){.ambient{opacity:.35}}
+.hero h1{max-width:15ch;font-size:clamp(46px,7.6vw,112px);font-weight:300;line-height:.98;letter-spacing:-.045em}
+.hero .lede{max-width:50ch;margin:0;font-size:clamp(18px,1.9vw,21px);line-height:1.55;color:var(--mute)}
+.news{display:inline-flex;align-items:center;gap:10px;margin:0 0 26px;padding:7px 16px 7px 8px;border-radius:999px;background:var(--raised);color:var(--ink);font-size:15px;text-decoration:none}
+.news b{padding:3px 10px;border-radius:999px;background:var(--tile);color:var(--tile-ink);font-size:13px;font-weight:800}
+.hero-grid{display:grid;gap:clamp(40px,6vw,80px)}
+.hero-sub{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:24px 48px;margin-top:clamp(24px,3vw,36px)}
+.hero-sub .actions{margin:0}
+.tv{width:min(100%,1080px);margin-inline:auto}
+.tv-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 32px;margin-top:34px}
+.tv-foot .remote{margin:0}
+.tv-foot figcaption{margin:0;min-height:0;max-width:44ch}
 
-/* Feature blocks */
-.block{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,80px);align-items:start;padding-block:clamp(48px,7vw,96px);border-top:1px solid var(--line);scroll-margin-top:8px}
-.block.flip .copy{order:2}
-.block.wide{grid-template-columns:minmax(0,1fr);row-gap:clamp(28px,4vw,48px)}
-.block.wide .copy{max-width:44rem}
-.copy h2,.stage .head h2,.section-title{font-size:clamp(30px,4vw,48px);line-height:1.1;letter-spacing:-.03em;margin-bottom:.5em}
-.copy p{color:var(--mute)}
-.copy p.note{font-size:15px;color:var(--faint)}
-.copy p a:not(.btn),.faq p a,.after a{color:var(--ink)}
-.facts{margin:1.6em 0 0;padding:0;list-style:none}
-.facts li{align-content:start;display:grid;grid-template-columns:minmax(0,9.5rem) minmax(0,1fr);gap:4px 24px;padding:14px 0;border-top:1px solid var(--line)}
-.facts b{font-weight:600}
-.facts span{color:var(--mute);font-size:16px;line-height:1.6}
-.block:not(.wide) .facts li,.block:not(.wide) .facts.links a{grid-template-columns:minmax(0,1fr);gap:2px}
-.block.stage{grid-template-columns:minmax(0,1fr);row-gap:clamp(28px,4vw,48px)}
-.stage .head{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px clamp(28px,5vw,80px);align-items:end}
-.stage .head h2{margin:0}
-.stage .head p{margin:0;color:var(--mute)}
-.facts.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:clamp(28px,5vw,80px);margin:0}
-.facts.flush{margin-top:0}
-.facts.links li{display:block;padding:0}
-.facts.links a{display:grid;grid-template-columns:minmax(0,9.5rem) minmax(0,1fr);gap:4px 24px;padding:14px 8px;margin-inline:-8px;border-radius:8px;text-decoration:none;transition:background-color 140ms linear}
-.facts.links a:hover{background:var(--ground-2)}
-.facts.links a:hover b{text-decoration:underline}
-.pair,.trio{display:grid;gap:clamp(16px,2.4vw,28px);margin:0}
-.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
-.trio{grid-template-columns:repeat(3,minmax(0,1fr))}
-.trio h3{margin:16px 0 4px;font-size:20px;letter-spacing:-.015em}
-.trio p{margin:0;font-size:16px;line-height:1.6;color:var(--mute)}
-.phones{display:grid;grid-template-columns:repeat(2,minmax(0,260px));gap:clamp(12px,2vw,24px);justify-content:center;align-items:start}
-.phones figure{min-width:0;margin:0}
-.phones figure:nth-child(even){margin-top:clamp(28px,6vw,64px)}
-.phones img{border-radius:clamp(18px,3vw,28px);box-shadow:0 0 0 1px var(--line),0 28px 50px -24px var(--shadow)}
-.stack{display:grid;gap:clamp(16px,2.4vw,28px)}
-.stack figure,.pair figure,.trio figure,.block>figure{margin:0}
+.tv{margin:0}
+.screen{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--deep);box-shadow:0 0 0 10px var(--deep),0 0 0 11px var(--line),0 40px 90px -30px rgba(0,0,0,.7)}
+.screen img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s var(--ease)}
+.screen img.on{opacity:1}
+.remote{display:flex;flex-wrap:wrap;gap:8px;margin:34px 0 0;padding:0;list-style:none}
+.remote button{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:var(--mute);font:600 15.5px/1 Manrope,system-ui,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--line);transition:transform .2s var(--ease),background-color .2s,color .2s}
+.remote button:hover{color:var(--ink)}
+.remote button[aria-pressed=true]{background:var(--tile);color:var(--tile-ink);box-shadow:none;transform:scale(1.06)}
+.tv figcaption{min-height:3.3em;margin-top:14px;color:var(--faint);font-size:15px}
 
-/* Install */
-.steps{margin:1.6em 0;padding:0;list-style:none;counter-reset:s}
-.steps li{counter-increment:s;position:relative;padding:0 0 22px 52px}
-.steps li::before{content:counter(s);position:absolute;left:0;top:1px;display:grid;place-items:center;width:34px;height:28px;border:1.5px solid var(--line-2);border-radius:14px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
-.steps b{font-weight:600}
-.steps p{margin:0 0 .6em;color:var(--mute)}
-.steps p:first-child{color:var(--ink)}
-pre{margin:.6em 0 0;padding:14px 18px;border-radius:12px;background:var(--ground-2);box-shadow:0 0 0 1px var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font:500 15px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-pre code{padding:0;background:none}
-.after{color:var(--mute)}
+/* Sections */
+section{padding-block:clamp(56px,8vw,112px);scroll-margin-top:68px}
+section+section{border-top:1px solid var(--line)}
+h2{font-size:clamp(34px,4.6vw,60px);font-weight:300;line-height:1.04;letter-spacing:-.035em}
+h3{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.intro{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px clamp(32px,5vw,72px);align-items:end;margin-bottom:clamp(32px,4vw,52px)}
+.intro p{margin:0;max-width:60ch;color:var(--mute);font-size:18px}
+.shot{border-radius:14px;overflow:hidden;background:var(--deep);box-shadow:0 0 0 1px var(--line)}
+figure{margin:0}
+figcaption{margin-top:12px;color:var(--faint);font-size:14.5px}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.4vw,28px)}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,2.4vw,28px)}
+.wide{margin-bottom:clamp(28px,3.5vw,44px)}
 
-/* Questions */
-.faq{border-bottom:1px solid var(--line)}
-details{border-top:1px solid var(--line)}
-summary{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:60px;padding:14px 4px;font-size:18px;font-weight:600;cursor:pointer;list-style:none;border-radius:8px}
-summary::-webkit-details-marker{display:none}
-summary svg{width:20px;height:20px;flex:none;fill:none;stroke:var(--faint);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform 180ms var(--ease)}
-summary:hover{background:var(--ground-2)}
-details[open] summary svg{transform:rotate(90deg)}
-details p{margin:0 4px 20px;max-width:46rem;color:var(--mute)}
-.support-buttons{display:flex;flex-wrap:wrap;gap:12px;margin:1.6em 0}
+/* Facts: a name and a sentence, set like the rows of Shore's Settings. */
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(28px,4vw,56px);margin:clamp(28px,3.5vw,44px) 0 0;padding:0;list-style:none}
+.facts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.facts li{padding:18px 0;border-top:1px solid var(--line)}
+.facts b{display:block;margin-bottom:4px;font-size:17.5px;font-weight:700}
+.facts span{color:var(--mute);font-size:16px}
+.facts a{text-decoration:none}
+.facts a:hover b{text-decoration:underline;text-underline-offset:.22em}
 
-footer{border-top:1px solid var(--line);padding-block:40px 56px;font-size:14.5px;line-height:1.7;color:var(--faint)}
-footer .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 40px}
-footer p{margin:0}
-footer .brand{margin:0 0 10px;color:var(--ink);font-size:19px}
-footer .brand svg{width:30px;height:26px}
+.phones{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,2vw,24px)}
+.phones img{border-radius:22px;box-shadow:0 0 0 1px var(--line)}
+
+/* Install: a real sequence, so it is numbered. */
+.steps{counter-reset:s;margin:0;padding:0;list-style:none;max-width:760px}
+.steps li{counter-increment:s;position:relative;padding:0 0 26px 62px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:-4px;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--raised);font-weight:800}
+.steps p{margin:0}
+.steps p+p{color:var(--mute)}
+
+.devices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.devices li{padding:20px;border-radius:14px;background:var(--raised)}
+.devices b{display:block;font-size:18px}
+.devices span{color:var(--mute);font-size:15px}
+
+.faq{max-width:860px}
+.faq details{border-top:1px solid var(--line)}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{display:flex;justify-content:space-between;gap:16px;padding:20px 0;font-size:18.5px;font-weight:600;cursor:pointer;list-style:none}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .2s var(--ease)}
+.faq details[open] summary svg{transform:rotate(90deg)}
+.faq details p{max-width:70ch;margin:0 0 22px;color:var(--mute)}
+
+.support{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:32px;align-items:center}
+.support p{color:var(--mute);font-size:18px;max-width:58ch}
+
+footer{border-top:1px solid var(--line);padding-block:44px 60px;color:var(--faint);font-size:14.5px;line-height:1.7}
+footer .wrap{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:28px 48px}
+footer p{margin:0 0 .6em}
+footer ul{margin:0;padding:0;list-style:none}
 footer a{color:var(--mute)}
+footer .brand{margin-bottom:12px;color:var(--ink)}
 
-@media (max-width:900px){
+@media (max-width:960px){
   .bar nav{display:none}
-  .block,.block.flip{grid-template-columns:minmax(0,1fr)}
-  .stage .head,.facts.cols{grid-template-columns:minmax(0,1fr)}
-  .block.flip .copy{order:0}
-  .trio,.pair{grid-template-columns:minmax(0,1fr)}
+  .bar .btn{margin-left:auto}
+  .intro,.support{grid-template-columns:minmax(0,1fr)}
+  .trio,.facts.three{grid-template-columns:minmax(0,1fr)}
+  .devices,.phones{grid-template-columns:repeat(2,minmax(0,1fr))}
   footer .wrap{grid-template-columns:minmax(0,1fr)}
 }
-@media (max-width:560px){
+@media (max-width:620px){
   body{font-size:16.5px}
-  .btn{width:100%}
-  .btn-sm{width:auto}
-  .actions{flex-direction:column;align-items:stretch}
-  .facts li,.facts.links a{grid-template-columns:minmax(0,1fr);gap:2px}
-  .steps li{padding-left:46px}
+  .duo,.facts{grid-template-columns:minmax(0,1fr)}
+  .actions .btn{flex:1 1 100%;justify-content:center}
+  .screen{border-radius:10px;box-shadow:0 0 0 6px var(--deep),0 0 0 7px var(--line)}
+  .remote button{padding:0 14px}
+  .steps li{padding-left:54px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 </head>
 <body>
-<a class="skip" href="#home">Skip to the features</a>
+<a class="skip" href="#apps">Skip to the features</a>
 
-<header class="topbar">
+<header class="top">
   <div class="wrap bar">
     <a class="brand" href="#top" aria-label="Shore, top of the page"><svg viewBox="44 66 112 94" aria-hidden="true"><path d="M66 104a34 34 0 0 1 68 0Z"/><rect x="49" y="110.7" width="102" height="6.8" rx="3.4"/><rect x="60.9" y="129.8" width="78.2" height="6.8" rx="3.4"/><rect x="74.5" y="148.8" width="51" height="6.8" rx="3.4"/></svg>Shore</a>
     <nav aria-label="Sections">
-      <a href="#home">Features</a>
-      <a href="#install">Install</a>
+      <a href="#themes">Themes</a>
+      <a href="#apps">Features</a>
       <a href="#phone">Phone</a>
+      <a href="#install">Install</a>
       <a href="#faq">Questions</a>
-      <a href="https://github.com/taynotfound/shore/wiki">Wiki</a>
       <a href="https://github.com/taynotfound/shore">Source</a>
     </nav>
-    <a class="btn btn-solid btn-sm" href="https://github.com/taynotfound/shore/releases/latest">Download</a>
+    <a class="btn btn-tile" href="https://github.com/taynotfound/shore/releases/latest">Download</a>
   </div>
 </header>
 
 <main id="top">
-<section class="hero">
-  <div class="wrap">
-    <div class="hero-text">
-      <h1>A plainer home screen for Google&nbsp;TV</h1>
-      <p class="lede">Shore puts your apps, the devices plugged into HDMI and a photo you chose on the screen, with the time, the weather and a headline in the corner. Hold Home and you're back in Google&nbsp;TV.</p>
+<section class="hero" aria-labelledby="h-hero">
+  <div class="ambient" id="ambient" aria-hidden="true"></div>
+  <div class="wrap hero-grid">
+    <div>
+      <a class="news" href="https://github.com/taynotfound/shore/releases/latest"><b>New</b>Rebuilt as a native app, with themes and Kids mode</a>
+      <h1 id="h-hero">A calm home screen for Google&nbsp;TV</h1>
+      <div class="hero-sub">
+      <p class="lede">Your apps, the devices plugged into HDMI and a photo you chose, with the time and the weather in the corner. Free, open source, no ads and no accounts. Hold Home and you're back in Google&nbsp;TV.</p>
       <p class="actions">
-        <a class="btn btn-solid" href="https://github.com/taynotfound/shore/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>Download the APK</a>
-        <a class="btn btn-ghost" href="#install">How to install</a>
+        <a class="btn btn-tile" href="https://github.com/taynotfound/shore/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>Download the APK</a>
+        <a class="btn btn-line" href="#install">How to install</a>
       </p>
-      <p class="fine">Free and open source, no ads, no accounts. New: <a href="#more">Search, screen time limits and a Performance setting</a>, <a href="#clock">widgets</a>, and <a href="#home">Italian and Turkish</a>. Unofficial: not affiliated with TCL, Google or any streaming service.</p>
+      </div>
     </div>
     <figure class="tv">
-      <div class="shot"><img src="shots/home-news.jpg" width="1600" height="900" fetchpriority="high" decoding="async" alt="Shore's Home screen over the Golden Gate Bridge: the time, the date, 7 °C and cloudy, one headline, and a dock with Stremio, Netflix, Disney+, YouTube, Apple TV and Prime Video"></div>
-      <figcaption>Home on a TCL 55C6KS, in the Dock layout.</figcaption>
+      <div class="screen" id="screen">
+        <img class="on" src="shots/native-dock.jpg" width="1920" height="1080" fetchpriority="high" decoding="async" alt="Shore theme: the time and weather at the top left, Screensaver, All apps and Settings at the top right, and a glass dock with Stremio, Netflix, Disney+, YouTube and Apple TV over a starry desert">
+        <img src="shots/native-console.jpg" width="1920" height="1080" decoding="async" alt="Console theme: big square tiles in each app's colour, Stremio focused with its name above, and round buttons for Screensaver, All apps and Settings below">
+        <img src="shots/native-consolelight.jpg" width="1920" height="1080" decoding="async" alt="Console light theme: the same tiles on a pale background, with a red glow from the focused Netflix tile">
+        <img src="shots/native-stage.jpg" width="1920" height="1080" decoding="async" alt="Stage theme: a row of small tiles along the top, and Stremio's name and a large faint logo filling the screen with an Open button">
+        <img src="shots/native-shelf.jpg" width="1920" height="1080" decoding="async" alt="Golden hour, a community theme: app banners on rose glass over a rocky coast at sunset">
+      </div>
+      <div class="tv-foot">
+      <ul class="remote" aria-label="Show a theme">
+        <li><button type="button" aria-pressed="true" data-cap="Shore: your wallpaper behind a glass dock.">Shore</button></li>
+        <li><button type="button" aria-pressed="false" data-cap="Console: big square tiles in each app's colour, round buttons underneath.">Console</button></li>
+        <li><button type="button" aria-pressed="false" data-cap="Console light: the same, light and bright, with the focused app's colour glowing behind it.">Console light</button></li>
+        <li><button type="button" aria-pressed="false" data-cap="Stage: a row of small tiles, and the focused app fills the screen.">Stage</button></li>
+        <li><button type="button" aria-pressed="false" data-cap="Golden hour: each app's own banner on rose glass. A theme from the community list.">Golden hour</button></li>
+      </ul>
+      <figcaption id="cap" aria-live="polite">Shore: your wallpaper behind a glass dock.</figcaption>
+      </div>
     </figure>
   </div>
 </section>
 
-<div class="wrap">
-
-<section class="block wide" id="home" aria-labelledby="h-home">
-  <div class="copy">
-    <h2 id="h-home">Your apps, and what's plugged in</h2>
-    <p>Shore finds your installed apps and puts up to nine on Home, in the order you choose. Dock and List draw every logo the same way, in colour or in one colour, or from an icon pack you've installed. Hold OK on an app to give it its own icon, to move it or to open its App info. Apps you used lately follow yours, and Continue watching picks up where Twitch or Apple TV left off. Console and Stage turn Home into big coloured tiles, and pressing Home twice brings back the apps you used last.</p>
-  </div>
-  <div class="trio">
-    <figure><div class="shot"><img src="images/home.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Dock layout over Sydney Harbour with YouTube, waipu.tv, Joyn, Spotify, Twitch and ARD Mediathek"></div><figcaption><b>Dock</b>: a row of logos over the photo.</figcaption></figure>
-    <figure><div class="shot"><img src="images/shelf.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Shelf layout: a row of colourful app banners over a photo of two wolves"></div><figcaption><b>Shelf</b>: each app's own banner, and Down opens a row of picks.</figcaption></figure>
-    <figure><div class="shot"><img src="images/inputs-row.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Home with an HDMI 2 tile in its own row above the app dock"></div><figcaption><b>Inputs</b> first in the dock, or in a row of their own.</figcaption></figure>
-  </div>
-  <div class="copy">
-    <p>A console or set-top box gets a tile when you switch it on and loses it when you switch it off. The name comes over HDMI-CEC, so you see "PlayStation 5" rather than "HDMI 2", with an icon to match. If a device turns on while Home is showing, Shore asks whether to switch to it.</p>
-    <p class="note">In Shelf, ARD, ZDF and ARTE show their picks as they are. YouTube, Twitch and the apps covered by TMDB need API keys in a build of your own. Shore is in English, German, French, Spanish, Dutch, Polish, Ukrainian, Italian and Turkish, following the TV's language.</p>
-  </div>
-</section>
-
-<section class="block" id="pictures" aria-labelledby="h-pictures">
-  <div class="copy">
-    <h2 id="h-pictures">A photo you chose</h2>
-    <p>Fifteen photographs come with Shore. Online, it can fetch from NASA, Bing, Wikimedia Commons and Picsum without keys, and from Unsplash, Pexels and Klipy if you build it with your own. Bundled animated loops are included, and your phone can send photos, GIFs and short clips.</p>
+<section id="themes" aria-labelledby="h-themes">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-themes">One press changes the whole look</h2>
+      <p>A theme sets the layout, background, text and buttons together. Change any single setting afterwards and it becomes your own. The page shows a live preview of Home while you choose.</p>
+    </div>
+    <div class="duo">
+      <figure><div class="shot"><img src="shots/native-themes.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="The Themes page: Shore, Console, Console light, Stage and Cinema listed beside a live preview of Home"></div><figcaption>Seven built-in themes, with a preview.</figcaption></figure>
+      <figure><div class="shot"><img src="shots/native-community.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Community themes: Fjord, Ember, Broadsheet, Arcade and Golden hour, each with its author and a line about it"></div><figcaption>Themes other people made, fetched from GitHub.</figcaption></figure>
+    </div>
     <ul class="facts">
-      <li><b>Rotation</b><span>A new picture each time Home opens, every 5, 15 or 60 minutes, or by time of day: a brighter photo in the morning, a darker one in the evening.</span></li>
-      <li><b>Favourites</b><span>Favourites always stay in rotation; hidden photos never come back.</span></li>
-      <li><b>Smooth</b><span>The frosted panels are rendered once when a photo arrives, so the TV never blurs anything while you use it.</span></li>
-    </ul>
-  </div>
-  <div class="stack">
-    <figure><div class="shot"><img src="images/gallery.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Wallpaper gallery with a list of photos and their credits beside a preview"></div><figcaption>The gallery, with credits for online photos.</figcaption></figure>
-    <figure><div class="shot"><img src="images/online.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Wallpaper sources page with NASA, Bing, Wikimedia and other sources ticked"></div><figcaption>Tick the sources you want.</figcaption></figure>
-  </div>
-</section>
-
-<section class="block stage" id="clock" aria-labelledby="h-clock">
-  <div class="head">
-    <h2 id="h-clock">The time, and a little more</h2>
-    <p>Optional lines and cards sit under the clock. Each is off until you turn it on, and has its own settings page.</p>
-  </div>
-  <figure><div class="shot"><img src="shots/widgets.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Home with the time, the date and three widgets under the clock: a three-day forecast, upcoming events and Home Assistant readings, above two HDMI inputs and a dock of apps"></div><figcaption>The Widgets row, with Home Assistant switched on.</figcaption></figure>
-  <ul class="facts cols">
-    <li><b>Weather</b><span>Temperature and sky from Open-Meteo, which needs no key or account. Rain, snow, fog or a storm can play over the photo while it's happening.</span></li>
-    <li><b>Widgets</b><span>A row of small cards: three days of forecast, your next events and, with Home Assistant, the inside temperature, lights on and any open door.</span></li>
-    <li><b>Headlines</b><span>One headline every 20 seconds from Google News, an outlet like tagesschau or BBC News, or an RSS feed you paste on your phone. Shore keeps only the titles.</span></li>
-    <li><b>Calendar</b><span>Paste your calendar's iCal address on your phone and the next event shows up: "Tomorrow 9:30 · Dentist". Google Calendar, iCloud and Outlook all have one.</span></li>
-    <li><b>Now playing</b><span>What another app is playing, such as Spotify in the background. If an app shares only a small cover, Shore can look for a sharper one; you can turn that off.</span></li>
-  </ul>
-</section>
-
-<section class="block stage" id="music" aria-labelledby="h-music">
-  <div class="head">
-    <h2 id="h-music">Music, full screen</h2>
-    <p>While something plays, the ♪ button on Home opens the song full screen: the cover, a progress bar you can skip through, the controls, and lyrics that keep time with the music. Lines slide up as the song moves on and the words light up as they're sung.</p>
-  </div>
-  <figure><div class="shot"><img src="shots/music.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Shore's music view: an album cover, Harbour Lights by Tidal Rooms, a progress bar at 1:03, playback buttons, and synced lyrics with the current line in white"></div><figcaption>A made-up song, with its lyrics in time.</figcaption></figure>
-  <ul class="facts cols">
-    <li><b>Lyrics</b><span>From LRCLIB, free and without an account. Shore only shows lyrics that match the version playing, so a radio edit or a cover gets none rather than the wrong words.</span></li>
-    <li><b>Beat pulse</b><span>Optional. The beat pushes the cover and background out a little. It listens to the TV's own sound, never a microphone.</span></li>
-    <li><b>Up next</b><span>The next three songs, when the music app shares its queue.</span></li>
-    <li><b>Translation</b><span>Optional: each line translated into your TV's language, through Google Translate. Off until you turn it on.</span></li>
-  </ul>
-</section>
-
-<section class="block wide" id="more" aria-labelledby="h-more">
-  <div class="copy">
-    <h2 id="h-more">And a few more things</h2>
-  </div>
-  <div class="trio">
-    <div><figure><div class="shot"><img src="shots/search.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Search with the letters p and l typed and PlayStation 5, Apple Music, Apple TV and the Phone settings page listed"></div></figure><h3>Search</h3><p>Apps, inputs and Settings pages in one place. Pick letters with the remote, or type on your phone.</p></div>
-    <div><figure><div class="shot"><img src="shots/screentime.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Screen time: a list of apps with daily limits such as 2 hours for Netflix with 38 minutes used today"></div></figure><h3>Screen time</h3><p>A daily limit for each app, behind the parental lock's PIN. When time's up Shore comes back, and the PIN gives 30 more minutes.</p></div>
-    <div><figure><div class="shot"><img src="shots/performance.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Performance: Auto, High end, Balanced and Potato, with Auto's choice explained"></div></figure><h3>Performance</h3><p>Auto measures your TV and picks High end, Balanced or Potato. The look and your settings stay the same; only what moves changes.</p></div>
-  </div>
-  <div class="copy">
-    <ul class="facts links">
-      <li><a href="https://github.com/taynotfound/shore/wiki/Screensaver-night-and-sleep#screensaver"><b>Screensaver</b><span>Shore's own slideshow of your wallpapers, with a large clock that changes corner so nothing burns in.</span></a></li>
-      <li><a href="https://github.com/taynotfound/shore/wiki/Screensaver-night-and-sleep#night-mode"><b>Night mode</b><span>Dims everything on a timer or all the time, and can keep the rotation to darker photos.</span></a></li>
-      <li><a href="https://github.com/taynotfound/shore/wiki/Screensaver-night-and-sleep#sleep-timer"><b>Sleep timer</b><span>15 minutes to two hours, then the TV switches off, even in the middle of another app.</span></a></li>
-      <li><a href="https://github.com/taynotfound/shore/wiki/Home-screen#themes-console-and-stage"><b>Themes</b><span>Seven built in, one for the day and one for the night, and themes other people share. Your phone can scan the look you made.</span></a></li>
-      <li><a href="https://github.com/taynotfound/shore/wiki/Parental-lock-and-screen-time"><b>Kids mode</b><span>Home shows only the apps you pick, and leaving it needs the PIN.</span></a></li>
-      <li><a href="https://github.com/taynotfound/shore/wiki/Remote-buttons"><b>Remote buttons</b><span>Give the shortcut keys and the TV button a new job: an app, an input, the screensaver or the sleep timer.</span></a></li>
-      <li><a href="https://github.com/taynotfound/shore/wiki/Updates"><b>Updates</b><span>Shore fetches new releases from GitHub, asks Android to install them, and shows what's new once.</span></a></li>
+      <li><b>Day and night</b><span>Pick a theme for the day and one for the night. Shore switches at your Night hours.</span></li>
+      <li><b>Community themes</b><span>Shared in the repository's <a href="https://github.com/taynotfound/shore/tree/main/themes">themes folder</a>. A theme can change only the look, nothing else.</span></li>
+      <li><b>Share this look</b><span>Shore shows a code. Scan it with your phone and your look is ready to send as a new theme.</span></li>
+      <li><b>From your phone</b><span>Paste a theme into the phone companion and it's on the TV.</span></li>
     </ul>
   </div>
 </section>
 
-<section class="block flip" id="phone" aria-labelledby="h-phone">
-  <div class="copy">
-    <h2 id="h-phone">Your phone, as a second remote</h2>
-    <p>Turn on Settings › Phone and scan the code. The TV serves a small web app to your phone over your home Wi-Fi. Nothing passes through the internet, and the TV only answers phones that scanned its code.</p>
+<section id="apps" aria-labelledby="h-apps">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-apps">Your apps, and what's plugged in</h2>
+      <p>Up to nine apps on Home, in your order, with your own icons if you like. Apps you used lately follow them, and Continue watching picks up where Twitch or Apple TV left off.</p>
+    </div>
+    <div class="trio">
+      <figure><div class="shot"><img src="shots/native-console.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Console layout with Stremio, Netflix, Disney+, YouTube, Apple TV and Prime Video tiles, and cards for the date, the weather and apps opened lately"></div><figcaption>Console, with cards for the day.</figcaption></figure>
+      <figure><div class="shot"><img src="shots/native-shelf.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Shelf layout: app banners over a rocky coast"></div><figcaption>Shelf: each app's own banner.</figcaption></figure>
+      <figure><div class="shot"><img src="images/inputs-row.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Home with an HDMI 2 tile in its own row above the app dock"></div><figcaption>HDMI inputs get a tile while they're on.</figcaption></figure>
+    </div>
+    <ul class="facts three">
+      <li><b>HDMI inputs</b><span>A console or set-top box appears when you switch it on, named over HDMI-CEC: "PlayStation 5", not "HDMI 2".</span></li>
+      <li><b>Jump back in</b><span>Press Home twice, from anywhere, to see the apps you used last, big.</span></li>
+      <li><b>Search</b><span>Apps, inputs and Settings pages in one place, typed with the remote or on your phone.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="pictures" aria-labelledby="h-pictures">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-pictures">A photo you chose</h2>
+      <p>Fifteen photographs come with Shore. It can also fetch from NASA, Bing, Wikimedia Commons and Picsum, play animated loops, and show the photos, GIFs and clips your phone sends.</p>
+    </div>
+    <div class="duo">
+      <figure><div class="shot"><img src="images/gallery.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Wallpaper gallery with a list of photos and their credits beside a preview"></div><figcaption>The gallery, with credits for online photos.</figcaption></figure>
+      <figure><div class="shot"><img src="images/online.jpg" width="1280" height="720" loading="lazy" decoding="async" alt="Wallpaper sources page with NASA, Bing, Wikimedia and other sources ticked"></div><figcaption>Tick the sources you want.</figcaption></figure>
+    </div>
+    <ul class="facts three">
+      <li><b>Rotation</b><span>A new picture each time Home opens, every few minutes, or a brighter photo in the morning and a darker one at night.</span></li>
+      <li><b>Weather on the photo</b><span>Rain, snow, fog or a storm can play over the picture while it's happening outside.</span></li>
+      <li><b>Smooth on any TV</b><span>Frosted glass is drawn once when a photo arrives, so nothing blurs while you move around.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="clock" aria-labelledby="h-clock">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-clock">The time, and a little more</h2>
+      <p>Optional lines and cards under the clock. Each one is off until you turn it on.</p>
+    </div>
+    <figure class="wide"><div class="shot"><img src="shots/widgets.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Home with the time, the date and three widgets under the clock: a three-day forecast, upcoming events and Home Assistant readings, above two HDMI inputs and a dock of apps"></div><figcaption>The Widgets row, with Home Assistant switched on.</figcaption></figure>
     <ul class="facts">
-      <li><b>Photos</b><span>Send photos, GIFs and short videos. Each photo opens in a 16:9 frame first, so you can crop it for the TV.</span></li>
-      <li><b>Settings and apps</b><span>Change any TV setting, reorder the apps on Home and name your HDMI inputs.</span></li>
-      <li><b>Keyboard</b><span>Type on the phone instead of the remote: into Shore's Search, or, once you turn on the optional phone keyboard, into a field in another app.</span></li>
-      <li><b>Paste, don't spell</b><span>The weather city, a news feed, your calendar's address, and the address of your Home Assistant or Pi-hole.</span></li>
-      <li><b>Backup and problems</b><span>Save every setting to a file and restore it later or on another TV. If something breaks, download a report to attach to a bug.</span></li>
+      <li><b>Weather</b><span>Temperature and sky from Open-Meteo, which needs no key or account.</span></li>
+      <li><b>Headlines</b><span>One headline at a time from Google News, an outlet you pick, or an RSS feed you paste on your phone.</span></li>
+      <li><b>Calendar</b><span>Paste your calendar's iCal address and the next event shows up: "Tomorrow 9:30, Dentist".</span></li>
+      <li><b>Now playing</b><span>What another app plays, such as Spotify in the background, with its cover.</span></li>
     </ul>
   </div>
-  <div class="phones">
-    <figure><img src="shots/companion.jpg" width="780" height="1688" loading="lazy" decoding="async" alt="Shore Companion's Photos tab on a phone: send photos, five photos already on the TV, and the weather place"></figure>
-    <figure><img src="shots/crop.jpg" width="780" height="1688" loading="lazy" decoding="async" alt="Framing a photo of the Golden Gate Bridge to the TV's 16:9 shape, with a zoom slider and Skip, Whole photo and Send buttons"></figure>
-    <figure><img src="shots/companion-settings.jpg" width="780" height="1688" loading="lazy" decoding="async" alt="The TV settings tab: a button to start the screensaver, and the Look group with a wallpaper strip, layout choices and switches"></figure>
-    <figure><img src="shots/companion-apps.jpg" width="780" height="1688" loading="lazy" decoding="async" alt="The Apps tab: the six apps on Home with up, down and remove buttons, and a list of other installed apps to add"></figure>
+</section>
+
+<section id="music" aria-labelledby="h-music">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-music">Music, full screen</h2>
+      <p>While something plays, the ♪ button on Home opens the song: the cover, the controls, and lyrics from LRCLIB that light up as they're sung. Shore only shows lyrics that match the version playing.</p>
+    </div>
+    <figure><div class="shot"><img src="shots/music.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Shore's music view: an album cover, Harbour Lights by Tidal Rooms, a progress bar at 1:03, playback buttons, and synced lyrics with the current line in white"></div><figcaption>A made-up song, with its lyrics in time.</figcaption></figure>
   </div>
 </section>
 
-<section class="block stage" id="addons" aria-labelledby="h-addons">
-  <div class="head">
-    <h2 id="h-addons">Add-ons for the rest of your home</h2>
-    <p>Add-ons are optional and off until you switch them on. While one is off it isn't even loaded, so it costs your TV nothing, and each says what it costs on a slow TV.</p>
+<section id="more" aria-labelledby="h-more">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-more">Small things that add up</h2>
+      <p>Each is a page in Settings, and the wiki explains every one.</p>
+    </div>
+    <div class="trio">
+      <figure><div class="shot"><img src="shots/screensaver-mosaic.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Shore's screensaver: a mosaic of wallpapers with a large clock"></div><figcaption>Shore's own screensaver.</figcaption></figure>
+      <figure><div class="shot"><img src="shots/screentime.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Screen time: a list of apps with daily limits such as 2 hours for Netflix with 38 minutes used today"></div><figcaption>Daily limits for each app.</figcaption></figure>
+      <figure><div class="shot"><img src="shots/native-settings.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Settings: Look, When you're away, Clock and info, and Shore groups, each with its current value"></div><figcaption>Every setting, with its value beside it.</figcaption></figure>
+    </div>
+    <ul class="facts three">
+      <li><a href="https://github.com/taynotfound/shore/wiki/Parental-lock-and-screen-time#kids-mode"><b>Kids mode</b><span>Home shows only the apps you pick. Leaving it needs the PIN.</span></a></li>
+      <li><a href="https://github.com/taynotfound/shore/wiki/Screensaver-night-and-sleep#sleep-timer"><b>Sleep timer</b><span>15 minutes to two hours, then the TV switches off, even in another app.</span></a></li>
+      <li><a href="https://github.com/taynotfound/shore/wiki/Screensaver-night-and-sleep#night-mode"><b>Night mode</b><span>Dims everything on a timer and keeps to darker photos.</span></a></li>
+      <li><a href="https://github.com/taynotfound/shore/wiki/Remote-buttons"><b>Remote buttons</b><span>Give the shortcut keys a new job: an app, an input or the sleep timer.</span></a></li>
+      <li><a href="https://github.com/taynotfound/shore/wiki/Home-screen#glow-and-click-sounds"><b>Glow and click sounds</b><span>A soft light in the focused app's colour, and quiet clicks as you move.</span></a></li>
+      <li><a href="https://github.com/taynotfound/shore/wiki/Updates"><b>Updates</b><span>Shore tells you once when a new version is out, and Android asks before installing it.</span></a></li>
+    </ul>
   </div>
-  <figure><div class="shot"><img src="shots/smarthome.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Smart home page: Living Room with a ceiling light, lamp, thermostat and speaker, Kitchen, Front Door with a lock, and a camera on the right"></div><figcaption>The Smart home page, with made-up rooms.</figcaption></figure>
-  <ul class="facts cols">
-    <li><b>Home Assistant</b><span>Rooms, lights, switches, thermostats and cameras on a Smart home page, and your door camera when the bell rings. Built by <a href="https://github.com/mozthewah">mozthewah</a>.</span></li>
-    <li><b>Pi-hole and AdGuard</b><span>Today's blocked share under the clock, and a pause for 5, 30 or 60 minutes. The password stays on the TV.</span></li>
-    <li><b>Also add-ons</b><span>Weather effects, Headlines and Widgets.</span></li>
-  </ul>
 </section>
 
-<section class="block wide" id="install" aria-labelledby="h-install">
-  <div class="copy">
-    <h2 id="h-install">Install</h2>
-    <p>You need a computer on the same network with Android's <code>adb</code>, once. Shore installs next to Google TV and doesn't replace or remove anything.</p>
+<section id="phone" aria-labelledby="h-phone">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-phone">Your phone, as a second remote</h2>
+      <p>Turn on Settings › Phone and scan the code. The TV serves a small web app to your phone over your home Wi-Fi. Nothing passes through the internet, and the TV answers only phones that scanned its code.</p>
+    </div>
+    <div class="phones">
+      <figure><img src="shots/companion.jpg" width="780" height="1688" loading="lazy" decoding="async" alt="Shore Companion's Photos tab on a phone: send photos, five photos already on the TV, and the weather place"></figure>
+      <figure><img src="shots/crop.jpg" width="780" height="1688" loading="lazy" decoding="async" alt="Framing a photo of the Golden Gate Bridge to the TV's 16:9 shape, with a zoom slider and Skip, Whole photo and Send buttons"></figure>
+      <figure><img src="shots/companion-settings.jpg" width="780" height="1688" loading="lazy" decoding="async" alt="The TV settings tab: a button to start the screensaver, and the Look group with a wallpaper strip, layout choices and switches"></figure>
+      <figure><img src="shots/companion-apps.jpg" width="780" height="1688" loading="lazy" decoding="async" alt="The Apps tab: the six apps on Home with up, down and remove buttons, and a list of other installed apps to add"></figure>
+    </div>
+    <ul class="facts three">
+      <li><b>Photos</b><span>Send photos, GIFs and short videos, cropped to 16:9 first.</span></li>
+      <li><b>Keyboard</b><span>Type on your phone instead of picking letters with the remote.</span></li>
+      <li><b>Settings, apps and backups</b><span>Change any setting, reorder Home, save everything to a file.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="addons" aria-labelledby="h-addons">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-addons">Add-ons for the rest of your home</h2>
+      <p>Off until you switch them on. While one is off it isn't even loaded, so it costs your TV nothing.</p>
+    </div>
+    <figure class="wide"><div class="shot"><img src="shots/smarthome.jpg" width="1920" height="1080" loading="lazy" decoding="async" alt="Smart home page: Living Room with a ceiling light, lamp, thermostat and speaker, Kitchen, Front Door with a lock, and a camera on the right"></div><figcaption>The Smart home page, with made-up rooms.</figcaption></figure>
+    <ul class="facts">
+      <li><b>Home Assistant</b><span>Rooms, lights, switches, thermostats and cameras, and your door camera when the bell rings. Built by <a href="https://github.com/mozthewah">mozthewah</a>.</span></li>
+      <li><b>Pi-hole and AdGuard</b><span>Today's blocked share under the clock, and a pause for 5, 30 or 60 minutes.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="install" aria-labelledby="h-install">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-install">Install</h2>
+      <p>You need a computer on the same network with Android's <code>adb</code>, once. Shore installs next to Google TV and doesn't replace or remove anything.</p>
+    </div>
     <ol class="steps">
       <li><p><b>Turn on developer options.</b></p><p>On the TV, open Settings › System › About and press OK on <i>Android TV OS build</i> seven times.</p></li>
       <li><p><b>Allow debugging</b> in Settings › System › Developer options.</p></li>
@@ -339,62 +385,101 @@ footer a{color:var(--mute)}
       <li><p><b>Install</b> the APK from the latest release.</p><pre><code>adb install -r Shore.apk</code></pre></li>
       <li><p><b>Point Home at Shore</b> by turning on Settings › System › Accessibility › Shore Home button.</p><p>On TCL sets, also allow Shore to auto start in TV Guard.</p></li>
     </ol>
-    <p><a class="btn btn-solid" href="https://github.com/taynotfound/shore/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>Download the APK</a></p>
-    <p class="after">From then on, Settings › Google TV › Shore updates fetches new releases and Android asks you before installing each one. The <a href="https://github.com/taynotfound/shore/wiki/Installation">wiki</a> covers Android 14 wireless debugging, the TCL auto start permission and an optional, reversible list of TCL extras to switch off.</p>
+    <p class="actions"><a class="btn btn-tile" href="https://github.com/taynotfound/shore/releases/latest"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>Download the APK</a><a class="btn btn-line" href="https://github.com/taynotfound/shore/wiki/Installation">Every step on the wiki</a></p>
+    <p style="margin-top:20px;color:var(--faint);max-width:70ch">After that, Shore updates itself from GitHub releases, and Android asks you before installing each one.</p>
   </div>
 </section>
 
-<section class="block" id="tested" aria-labelledby="h-tested">
-  <div class="copy">
-    <h2 id="h-tested">Verified devices</h2>
-    <p>Shore is an ordinary Android TV app, so other Google TV and Android TV sets will probably work too. On a slow one, choose Potato in Settings › Performance.</p>
-    <p class="after">Tried it on another TV? <a href="https://github.com/taynotfound/shore/issues/new?template=3-tv-report.yml">Send a TV report</a>, or see the <a href="https://github.com/taynotfound/shore/wiki/Verified-devices">full list</a>.</p>
-  </div>
-  <ul class="facts flush">
-    <li><b>TCL 55C6KS</b><span>Android TV 12 (Google TV). The reference TV: everything is built and checked here.</span></li>
-    <li><b>TCL 65C7K</b><span>Google TV. Reported working.</span></li>
-    <li><b>CHiQ L32QM8G</b><span>Android 14. Reported working.</span></li>
-    <li><b>Hisense A6N</b><span>Android TV 12, with 2 GB of memory. Works with about 360 MB free; the Home Assistant add-on was tested here.</span></li>
-  </ul>
-</section>
-
-<section class="block wide" id="faq" aria-labelledby="h-faq">
-  <h2 class="section-title" id="h-faq">Questions</h2>
-  <div class="faq">
-    <details><summary>How do I get the normal Google TV home screen back?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Hold Home for a second. To stop Home opening Shore altogether, turn off Shore Home button in Accessibility, or uninstall Shore.</p></details>
-    <details><summary>What does Shore send over the internet?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Only what the features you turned on need: weather from Open-Meteo, headlines from your news source, photos from the wallpaper sources you ticked, lyrics from LRCLIB, Top Shelf picks, the artist and title for album art if you allow it, and a check for new releases on GitHub. The addresses and passwords of Home Assistant, Pi-hole and AdGuard stay on the TV. There are no accounts, analytics or ads.</p></details>
-    <details><summary>What can the Home button service see?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Only remote keys and which app is in front. It never reads screen content. The phone keyboard is a second, optional accessibility service that stays off until you turn it on and looks for the focused text field only when your phone sends text.</p></details>
-    <details><summary>Will it work on my TV?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>It's built on a TCL 55C6KS with Google TV on Android 12, and people have it running on a TCL 65C7K, a CHiQ L32QM8G with Android 14 and a Hisense A6N with 2 GB of memory. It's an ordinary Android TV app, so other Google TV and Android TV devices will probably work too.</p></details>
-    <details><summary>Is it slow on an older TV?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Settings › Performance is on Auto: Shore checks what your TV reports, measures how long it takes to show a key press and keeps the animations it can draw smoothly. You can choose High end, Balanced or Potato yourself. None of them changes the look or your settings. Add-ons are only loaded when you switch them on.</p></details>
-    <details><summary>Do updates keep my settings?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Yes. Your settings and photos stay. A copy you built yourself is signed with a different key, so it tells you about new versions instead of installing them.</p></details>
-    <details><summary>Who made it?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Shore is a fork of <a href="https://github.com/nthnclrk/CleanFrame">CleanFrame</a> by Nathan Clark. Both are MIT licensed. The Home Assistant add-on was made by <a href="https://github.com/mozthewah">mozthewah</a>. Fonts, photos and app logos keep their own licences, listed in <a href="https://github.com/taynotfound/shore/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.</p></details>
+<section id="tested" aria-labelledby="h-tested">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="h-tested">Verified devices</h2>
+      <p>Shore is an ordinary Android TV app, so other Google TV and Android TV sets will probably work too. Tried it on another one? <a href="https://github.com/taynotfound/shore/issues/new?template=3-tv-report.yml">Send a TV report</a>.</p>
+    </div>
+    <ul class="devices">
+      <li><b>TCL 55C6KS</b><span>Android TV 12 (Google TV). The reference TV: everything is built and checked here.</span></li>
+      <li><b>TCL 65C7K</b><span>Google TV. Reported working.</span></li>
+      <li><b>CHiQ L32QM8G</b><span>Android 14. Reported working.</span></li>
+      <li><b>Hisense A6N</b><span>Android TV 12, 2 GB of memory. The Home Assistant add-on was tested here.</span></li>
+    </ul>
   </div>
 </section>
 
-<section class="block" id="support" aria-labelledby="h-support">
-  <div class="copy">
-    <h2 id="h-support">Support it</h2>
-    <p>Shore is free, with no ads and no tracking, and it's made in spare time. If it made your TV nicer, a coffee or a monthly sponsorship keeps new features and fixes coming.</p>
-    <p class="support-buttons">
-      <a class="btn btn-solid" href="https://ko-fi.com/taygotkofi">Buy me a coffee on Ko-fi</a>
-      <a class="btn btn-ghost" href="https://github.com/sponsors/taynotfound">Sponsor on GitHub</a>
+<section id="faq" aria-labelledby="h-faq">
+  <div class="wrap">
+    <h2 id="h-faq" style="margin-bottom:32px">Questions</h2>
+    <div class="faq">
+      <details><summary>How do I get the normal Google TV home screen back?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Hold Home for a second. To stop Home opening Shore altogether, turn off Shore Home button in Accessibility, or uninstall Shore.</p></details>
+      <details><summary>What changed in the native version?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Shore used to draw its interface as a web page inside the app. Since 0.8.110 it is written in Kotlin with Jetpack Compose: the same look and the same settings, but it starts faster and moves more smoothly. Your settings and photos carry over when it updates.</p></details>
+      <details><summary>What does Shore send over the internet?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Only what the features you turned on need: weather from Open-Meteo, headlines from your news source, photos from the wallpaper sources you ticked, lyrics from LRCLIB, Top Shelf picks, community themes from GitHub while the Themes page is open, and a check for new releases on GitHub. The addresses and passwords of Home Assistant, Pi-hole and AdGuard stay on the TV. There are no accounts, analytics or ads.</p></details>
+      <details><summary>What can the Home button service see?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Only remote keys and which app is in front. It never reads screen content. The phone keyboard is a second, optional accessibility service that stays off until you turn it on.</p></details>
+      <details><summary>Is it slow on an older TV?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Settings › Performance is on Auto: Shore measures your TV and keeps only the animations it can draw smoothly. You can choose High end, Balanced or Potato yourself. None of them changes the look or your settings.</p></details>
+      <details><summary>Do updates keep my settings?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Yes. Your settings and photos stay. A copy you built yourself is signed with a different key, so it tells you about new versions instead of installing them.</p></details>
+      <details><summary>Who made it?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></summary><p>Shore is a fork of <a href="https://github.com/nthnclrk/CleanFrame">CleanFrame</a> by Nathan Clark. Both are MIT licensed. The Home Assistant add-on was made by <a href="https://github.com/mozthewah">mozthewah</a>. Fonts, photos and app logos keep their own licences, listed in <a href="https://github.com/taynotfound/shore/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.</p></details>
+    </div>
+  </div>
+</section>
+
+<section id="support" aria-labelledby="h-support">
+  <div class="wrap support">
+    <div>
+      <h2 id="h-support" style="margin-bottom:20px">Support it</h2>
+      <p>Shore is free, with no ads and no tracking, and it's made in spare time. If it made your TV nicer, a coffee or a monthly sponsorship keeps new features and fixes coming. Questions or a TV to report? The <a href="https://discord.gg/z6C4Mj9VPK">Discord</a> is the fastest way to reach me.</p>
+    </div>
+    <p class="actions" style="margin:0">
+      <a class="btn btn-tile" href="https://ko-fi.com/taygotkofi">Buy me a coffee on Ko-fi</a>
+      <a class="btn btn-line" href="https://github.com/sponsors/taynotfound">Sponsor on GitHub</a>
     </p>
-    <p>Questions, ideas or a TV to report? The <a href="https://discord.gg/z6C4Mj9VPK">Discord</a> is the fastest way to reach me.</p>
   </div>
 </section>
-
-</div>
 </main>
 
 <footer>
   <div class="wrap">
     <div>
       <a class="brand" href="#top"><svg viewBox="44 66 112 94" aria-hidden="true"><path d="M66 104a34 34 0 0 1 68 0Z"/><rect x="49" y="110.7" width="102" height="6.8" rx="3.4"/><rect x="60.9" y="129.8" width="78.2" height="6.8" rx="3.4"/><rect x="74.5" y="148.8" width="51" height="6.8" rx="3.4"/></svg>Shore</a>
-      <p>Unofficial. Not affiliated with TCL, Google or any streaming service. The screenshots with invented data come from the interface running in a desktop browser.</p>
+      <p>Unofficial. Not affiliated with TCL, Google or any streaming service. Screenshots of Home are from the app; those with made-up data come from the browser preview of the same interface.</p>
+      <p>A fork of <a href="https://github.com/nthnclrk/CleanFrame">CleanFrame</a> by Nathan Clark. Home Assistant add-on by <a href="https://github.com/mozthewah">mozthewah</a>.</p>
     </div>
-    <p><a href="https://github.com/taynotfound/shore">Source</a> · <a href="https://github.com/taynotfound/shore/wiki">Wiki</a> · <a href="privacy.html">Privacy &amp; imprint</a> · <a href="https://github.com/taynotfound/shore/releases">Releases</a> · <a href="https://github.com/taynotfound/shore/blob/main/THIRD_PARTY_NOTICES.md">Licences</a> · <a href="https://github.com/taynotfound/shore/blob/main/LICENSE">MIT</a><br><a href="https://discord.gg/z6C4Mj9VPK">Discord</a> · <a href="https://ko-fi.com/taygotkofi">Ko-fi</a> · <a href="https://github.com/sponsors/taynotfound">GitHub Sponsors</a></p>
-    <p>Shore is a fork of <a href="https://github.com/nthnclrk/CleanFrame">CleanFrame</a> by Nathan Clark. Home Assistant add-on by <a href="https://github.com/mozthewah">mozthewah</a>. The backdrop at the top is a blurred copy of Bridge at dusk by Justin Wolff on Unsplash, one of the 15 bundled wallpapers.</p>
+    <ul>
+      <li><a href="https://github.com/taynotfound/shore">Source</a></li>
+      <li><a href="https://github.com/taynotfound/shore/wiki">Wiki</a></li>
+      <li><a href="https://github.com/taynotfound/shore/releases">Releases</a></li>
+      <li><a href="privacy.html">Privacy and imprint</a></li>
+    </ul>
+    <ul>
+      <li><a href="https://discord.gg/z6C4Mj9VPK">Discord</a></li>
+      <li><a href="https://ko-fi.com/taygotkofi">Ko-fi</a></li>
+      <li><a href="https://github.com/sponsors/taynotfound">GitHub Sponsors</a></li>
+      <li><a href="https://github.com/taynotfound/shore/blob/main/THIRD_PARTY_NOTICES.md">Licences</a></li>
+    </ul>
   </div>
 </footer>
+
+<script>
+// The theme buttons under the TV work like the remote: arrows move along the row, and the screen and its glow follow.
+(function () {
+  var buttons = [].slice.call(document.querySelectorAll('.remote button'));
+  var shots = [].slice.call(document.querySelectorAll('#screen img'));
+  var cap = document.getElementById('cap'), ambient = document.getElementById('ambient');
+  function show(i) {
+    buttons.forEach(function (b, n) { b.setAttribute('aria-pressed', n === i ? 'true' : 'false'); });
+    shots.forEach(function (s, n) { s.classList.toggle('on', n === i); });
+    cap.textContent = buttons[i].getAttribute('data-cap');
+    ambient.style.backgroundImage = 'url(' + shots[i].getAttribute('src') + ')';
+  }
+  buttons.forEach(function (b, n) {
+    b.addEventListener('click', function () { show(n); });
+    b.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      var next = (n + d + buttons.length) % buttons.length;
+      buttons[next].focus(); show(next);
+    });
+  });
+  show(0);
+})();
+</script>
 </body>
 </html>
