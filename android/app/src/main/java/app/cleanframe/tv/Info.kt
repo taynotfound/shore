@@ -70,7 +70,7 @@ object Info {
         s.minute
         val out = mutableListOf<String>()
         val first = mutableListOf<String>()
-        if (s.on("cdate")) first += DateFormat.getDateInstance(DateFormat.FULL, Locale.getDefault()).format(Date()).replace(Regex(",? \\d{4}$"), "")
+        if (s.on("cdate")) first += dateText()
         if (s.on("cweather")) weatherText(s)?.let { first += it }
         Ha.inside(s).takeIf { it.isNotEmpty() }?.let { first += it }
         if (first.isNotEmpty()) out += first.joinToString("  ·  ")
@@ -80,6 +80,36 @@ object Info {
         }
         if (s.on("ccal") && calendar.isNotEmpty()) out += calendar
         return out
+    }
+
+    /** The first caption line in parts, as .cap-date in main.js: the date, then the weather icon (Weather icon on), then the weather and inside. */
+    data class CapDate(val before: String, val icon: String, val after: String)
+
+    fun capDate(s: Shore): CapDate? {
+        val date = if (s.on("cdate")) dateText() else ""
+        val w = if (s.on("cweather")) weatherText(s).orEmpty() else ""
+        val inside = Ha.inside(s)
+        if (date.isEmpty() && w.isEmpty() && inside.isEmpty()) return null
+        val icon = if (w.isNotEmpty() && s.on("wicon")) weatherIcon() else ""
+        return CapDate(date + if (date.isNotEmpty() && w.isNotEmpty()) "  ·  " else "", icon,
+            w + (if ((date.isNotEmpty() || w.isNotEmpty()) && inside.isNotEmpty()) "  ·  " else "") + inside)
+    }
+
+    /** Weekday, day and month in the TV's language, no year (dateText() in main.js: "понеділок, 26 жовтня"). */
+    fun dateText(): String = java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM"), Locale.getDefault()).format(Date())
+
+    /** weather.js iconName(): clear and partly cloudy have night versions; "" when old or unknown. */
+    fun weatherIcon(): String {
+        val w = weather ?: return ""
+        if (System.currentTimeMillis() - w.optLong("at") > 3 * 3600_000L) return ""
+        val code = w.optInt("code"); val day = w.optInt("day", 1) != 0
+        return when {
+            code == 0 -> if (day) "sun" else "moon"
+            code <= 2 -> if (day) "partly" else "partly-night"
+            code == 3 -> "cloud"; code == 45 || code == 48 -> "fog"; code in 51..57 -> "drizzle"
+            code in 61..67 || code in 80..82 -> "rain"; code in 71..77 || code == 85 || code == 86 -> "snow"; code >= 95 -> "storm"
+            else -> ""
+        }
     }
 
     fun weatherText(s: Shore): String? {

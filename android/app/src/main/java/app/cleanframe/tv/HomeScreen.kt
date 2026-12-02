@@ -243,7 +243,16 @@ private fun Caption(s: Shore, list: Boolean) {
                 Txt(time, size, ink.ink, weight, s.homeFamily(), -size / 32f, size * 4 / 3, shadow = s.photo, translate = false)
                 if (ampm.isNotEmpty()) Txt(ampm, size * .42f, ink.ink.copy(alpha = .78f), 500, s.homeFamily(), modifier = Modifier.padding(start = (size * .2f).dp, bottom = (size * .42f).dp), translate = false)
             }
-            lines.forEach { Txt(it, 30f, if (s.photo) Color(0xE0FFFFFF) else ink.mute, 500, s.homeFamily(), -.2f, 40f, Modifier.widthIn(max = 1040.dp), shadow = s.photo, translate = false) }
+            val lineInk = if (s.photo) Color(0xE0FFFFFF) else ink.mute
+            // The first line (.cap-date): 28 px, the weather icon before the temperature.
+            val cap = Info.capDate(s)
+            if (cap != null) Row(Modifier.widthIn(max = 1040.dp).alpha(.86f), verticalAlignment = Alignment.CenterVertically) {
+                val capWeight = s.textWeight(Fonts.role(s.v("font"), 1).weight)
+                if (cap.before.isNotEmpty()) Txt(cap.before, 28f, lineInk, capWeight, s.homeFamily(), -.2f, 36f, shadow = s.photo, translate = false)
+                if (cap.icon.isNotEmpty()) Icon("w-" + cap.icon, lineInk, 32.dp, 1.7f, Modifier.padding(end = 8.dp))
+                if (cap.after.isNotEmpty()) Txt(cap.after, 28f, lineInk, capWeight, s.homeFamily(), -.2f, 36f, shadow = s.photo, translate = false)
+            }
+            (if (cap != null) lines.drop(1) else lines).forEach { Txt(it, 30f, lineInk, 500, s.homeFamily(), -.2f, 40f, Modifier.widthIn(max = 1040.dp), shadow = s.photo, translate = false) }
             // .cap-news: one headline, the source first, at most two lines.
             if (s.on("cnews") && Info.news.isNotEmpty()) Txt(Info.news, 26f, (if (s.photo) Color.White else ink.ink).copy(alpha = if (Info.night(s)) .7f else .84f), 500,
                 s.homeFamily(), 0f, 34f, Modifier.padding(top = 6.dp).widthIn(max = (if (list) 760 else if (center) 900 else 820).dp), shadow = s.photo, maxLines = 2, translate = false,
