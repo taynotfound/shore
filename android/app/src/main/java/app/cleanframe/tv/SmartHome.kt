@@ -74,7 +74,7 @@ object Ha {
     class Cam(val id: String, val name: String, val room: String, val off: Boolean)
     class Indoor(val temp: Double?, val f: Boolean, val humidity: Double?)
     class Model(val status: String, val error: String, val configured: Boolean, val url: String, val areas: List<String>, val selected: List<String>,
-                val rooms: List<Room>, val cams: List<Cam>, val indoor: Indoor?, val unavailable: List<String>)
+                val rooms: List<Room>, val cams: List<Cam>, val indoor: Indoor?, val unavailable: List<String>, val open: List<String> = emptyList())
 
     /** Guesses made on OK, shown until fresh states arrive, so a chip answers at once. */
     private val overrides = HashMap<String, JSONObject>()
@@ -162,6 +162,7 @@ object Ha {
         val states = i.optJSONObject("states") ?: JSONObject(); val chosen = strs(i.optJSONArray("selected"))
         val areas = i.optJSONArray("areas") ?: JSONArray()
         val rooms = mutableListOf<Room>(); val cams = mutableListOf<Cam>(); val gone = mutableListOf<String>(); var indoor: Indoor? = null
+        val open = mutableListOf<String>()
         val names = mutableListOf<String>()
         for (n in 0 until areas.length()) {
             val a = areas.optJSONObject(n) ?: continue; val room = a.optString("name"); names += room
@@ -170,6 +171,9 @@ object Ha {
             ents.forEach { e -> if (e.optString("d") == "camera") { val nm = displayName(e, room)
                 cams += Cam(e.optString("id"), if (nm == TT("Camera (device)")) room else nm, room, e.optString("s") == "unavailable") } }
             ents.forEach { e -> if (e.optString("s") == "unavailable" && !climateSensor(e) && e.optString("d") != "event") gone += e.optString("n").ifEmpty { e.optString("id") } }
+            // Open doors and windows, for the Widgets card ("Front Door · Open").
+            ents.forEach { e -> if (e.optString("d") == "binary_sensor" && e.optString("c") in setOf("door", "window", "opening", "garage_door") && e.optString("s") == "on")
+                open += e.optString("n").ifEmpty { e.optString("id") } + " · " + TT("Open (door)") }
             if (indoor == null) { // the first room with a reading supplies both
                 val t = ents.firstOrNull { climateSensor(it) && it.optString("c") == "temperature" && numeric(it.optString("s")) }
                 val h = ents.firstOrNull { climateSensor(it) && it.optString("c") == "humidity" && numeric(it.optString("s")) }
@@ -182,7 +186,7 @@ object Ha {
             }
             if (items.isNotEmpty()) rooms += Room(room, items.count { it.lit }, items)
         }
-        return Model(i.optString("status"), i.optString("error"), i.optBoolean("configured"), i.optString("url"), names, chosen, rooms, cams, indoor, gone)
+        return Model(i.optString("status"), i.optString("error"), i.optBoolean("configured"), i.optString("url"), names, chosen, rooms, cams, indoor, gone, open)
     }
 
     fun shown(s: Shore) = s.on("aha") && Info.ha.optBoolean("configured") && Info.ha.optBoolean("enabled")

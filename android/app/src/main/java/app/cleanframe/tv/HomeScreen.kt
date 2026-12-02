@@ -51,6 +51,7 @@ class HomeScreen : Screen() {
     var u by mutableIntStateOf(0)
     var ii by mutableIntStateOf(0)
     var r by mutableIntStateOf(0)
+    var listFirst by mutableIntStateOf(0)  // List: the first row in view; focus moves between the 2nd and 4th before it scrolls
 
     fun utils(s: Shore): List<String> = if (s.kids) listOf("art", "settings") else listOfNotNull(
         "art", "apps", "settings", if (Ha.shown(s)) "ha" else null,
@@ -149,28 +150,53 @@ class HomeScreen : Screen() {
 
     @Composable
     fun Utils(s: Shore, vertical: Boolean, preview: Boolean) {
-        val ink = s.ink; val ut = utils(s); val mode = s.v("controls")
-        val content: @Composable () -> Unit = {
-            ut.forEachIndexed { n, id ->
-                val focus = !preview && zone == "utils" && u == n
-                val a = animated(if (focus) 1f else 0f, s, 140)
-                Row(Modifier.height(64.dp).alpha(.66f + .34f * a)
-                    .background(ink.ink.copy(alpha = .16f * a), RoundedCornerShape(32.dp)).padding(horizontal = if (mode == "icons") 14.dp else 20.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    val iconFirst = !vertical
-                    if (mode != "text" && iconFirst) Icon(icon(id), ink.ink, if (mode == "icons") 36.dp else 32.dp, 1.8f)
-                    if (mode != "icons" || focus) {
-                        if (mode != "text" && iconFirst) Box(Modifier.width(10.dp))
-                        Txt(label(id), 28f, ink.ink, 500, s.homeFamily(), -.2f, shadow = s.photo)
-                        if (mode != "text" && !iconFirst) Box(Modifier.width(10.dp))
-                    }
-                    if (mode != "text" && !iconFirst) Icon(icon(id), ink.ink, if (mode == "icons") 36.dp else 32.dp, 1.8f)
+        val ut = utils(s)
+        UtilButtons(s, ut.map { icon(it) to label(it) }, if (!preview && zone == "utils") u else -1, vertical)
+    }
+
+}
+
+/**
+ * Home's quiet controls (.quiet-utils): icon and label at 66 %, the focused one at full strength over a glass lens
+ * (Glass focus on a photo) or a soft pill. Icons only: 64 px buttons, the focused one's name in its own caption.
+ */
+@Composable
+fun UtilButtons(s: Shore, items: List<Pair<String, String>>, focus: Int, vertical: Boolean) {
+    val ink = s.ink; val mode = s.v("controls"); val c = LocalContext.current; val w = s.wallOf()
+    val lens = s.photo && s.v("focus") == "glass"
+    val layer = rememberBitmap("U" + w.id + s.v("material")) { if (lens) Bitmaps.asset(c, Catalog.material(w, s.v("material")), 2) else null }
+    val content: @Composable () -> Unit = {
+        items.forEachIndexed { n, (icon, label) ->
+            val on = n == focus
+            val a = animated(if (on) 1f else 0f, s, 140)
+            Box(Modifier.height(64.dp).padding(vertical = 2.dp).then(
+                if (lens && on) Modifier.glass(layer, 30.dp, Color(0x1F0C0A08)) else Modifier.background(ink.ink.copy(alpha = if (lens) 0f else .16f * a), RoundedCornerShape(30.dp)))) {
+                Row(Modifier.fillMaxHeight().then(if (mode == "icons") Modifier.width(64.dp) else Modifier.padding(horizontal = 14.dp)).alpha(.66f + .34f * a),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+                    if (mode != "text" && !vertical) Icon(icon, ink.ink, 32.dp, 1.8f)
+                    if (mode != "icons") Txt(label, 28f, ink.ink, s.textWeight(500), s.homeFamily(), -.2f, 36f, Modifier.widthIn(max = 560.dp), shadow = s.photo)
+                    if (mode != "text" && vertical) Icon(icon, ink.ink, 32.dp, 1.8f)
                 }
             }
         }
-        if (vertical) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
-        else Row(horizontalArrangement = Arrangement.spacedBy(if (mode == "icons") 16.dp else 20.dp)) { content() }
     }
+    if (vertical) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
+    else Row(horizontalArrangement = Arrangement.spacedBy(if (mode == "icons") 16.dp else 20.dp)) { content() }
+}
+
+/** Icons only: the focused control's name (.util-focus-label), 28 px, under the row or beside the column. */
+@Composable
+fun UtilFocusLabel(s: Shore, label: String, x: Float, y: Float, vertical: Boolean) {
+    val ink = s.ink
+    if (vertical) Box(Modifier.at(0f, y - 18f).width(x.dp), contentAlignment = Alignment.TopEnd) { Txt(label, 28f, ink.ink, s.textWeight(500), s.homeFamily(), -.2f, 36f, shadow = s.photo) }
+    else Box(Modifier.at(x - 300f, y).width(600.dp), contentAlignment = Alignment.TopCenter) { Txt(label, 28f, ink.ink, s.textWeight(500), s.homeFamily(), -.2f, 36f, shadow = s.photo) }
+}
+
+/** The Dock's box on the stage, as dockGeom() in main.js: left, top and width. */
+fun dockBox(s: Shore, n: Int, lifted: Boolean): Triple<Float, Float, Float> {
+    val (tw, th, pitch) = when { s.shelf -> Triple(288f, 250f, 296f); s.v("apps") == "text" -> Triple(288f, 104f, 296f); s.v("apps") == "icons" -> Triple(176f, 144f, 184f); else -> Triple(288f, 200f, 296f) }
+    val dw = (n * pitch - (pitch - tw) + 32f).coerceIn(tw + 32f, 1728f)
+    return Triple((1920f - dw) / 2, if (lifted) 400f else 908f - th - 32f, dw)
 }
 
 /** Home's look, also drawn small as the Settings preview. */
@@ -210,10 +236,14 @@ fun HomeView(s: Shore, h: HomeScreen, preview: Boolean) {
         } else if (list) {
             val shown = animated(if (s.idleHidden && !preview) 0f else 1f, s, 400)
             Box(Modifier.at(0f, 0f).size(1780.dp, 1000.dp).alpha(shown), contentAlignment = Alignment.BottomEnd) { h.Utils(s, true, preview) }
+            if (!preview && h.zone == "utils" && s.v("controls") == "icons") { val n = h.utils(s).size
+                Box(Modifier.alpha(shown)) { UtilFocusLabel(s, h.label(h.utils(s).getOrElse(h.u) { "" }), 1700f, 1000f - n * 68f + 4f + h.u * 68f + 32f, true) } }
             Box(Modifier.alpha(shown)) { ListApps(s, h, preview) }
         } else {
             val shown = animated(if (s.idleHidden && !preview) 0f else 1f, s, 400)
             Box(Modifier.at(0f, 72f).size(1808.dp, 64.dp).alpha(shown), contentAlignment = Alignment.TopEnd) { h.Utils(s, false, preview) }
+            if (!preview && h.zone == "utils" && s.v("controls") == "icons") { val n = h.utils(s).size
+                Box(Modifier.alpha(shown)) { UtilFocusLabel(s, h.label(h.utils(s).getOrElse(h.u) { "" }), 1808f - n * 80f + 16f + h.u * 80f + 32f, 140f, false) } }
             if (s.inputRow.isNotEmpty()) Box(Modifier.alpha(shown)) { InputRow(s, h, preview) }
             Box(Modifier.alpha(shown)) { Dock(s, h, preview) }
             if (!preview && (h.zone == "apps" || h.zone == "recs" || s.watchRow)) Box(Modifier.alpha(shown)) { RecsRow(s, h) }
@@ -262,6 +292,7 @@ private fun Caption(s: Shore, list: Boolean) {
                     Txt(text, 28f, lineInk, s.textWeight(Fonts.role(s.v("font"), 1).weight), s.homeFamily(), -.2f, 36f, shadow = s.photo, translate = false)
                 }
             }
+            Widgets(s, lineInk, list)
             // .cap-news: one headline, the source first, at most two lines.
             if (s.on("cnews") && Info.news.isNotEmpty()) Txt(Info.news, 26f, (if (s.photo) Color.White else ink.ink).copy(alpha = if (Info.night(s)) .7f else .84f), 500,
                 s.homeFamily(), 0f, 34f, Modifier.padding(top = 6.dp).widthIn(max = (if (list) 760 else if (center) 900 else 820).dp), shadow = s.photo, maxLines = 2, translate = false,
@@ -272,6 +303,41 @@ private fun Caption(s: Shore, list: Boolean) {
         list -> Box(Modifier.at(0f, 72f).size(1780.dp, 400.dp), contentAlignment = Alignment.TopEnd) { col() }
         center -> Box(Modifier.at(0f, 72f).size(1920.dp, 400.dp), contentAlignment = Alignment.TopCenter) { col() }
         else -> Box(Modifier.at(140f, 72f)) { col() }
+    }
+}
+
+/** The Widgets add-on (addons/widgets.css): small cards under the clock for the forecast, upcoming events and Smart home. */
+@Composable
+private fun Widgets(s: Shore, fg: Color, list: Boolean) {
+    val days = Info.widgetDays(s); val evs = Info.widgetEvents(s); val home = Info.widgetHome(s)
+    if (days.isEmpty() && evs.isEmpty() && home.isEmpty()) return
+    val card = Modifier.widthIn(max = 440.dp).background(Color(0x570A0C0E), RoundedCornerShape(26.dp)).padding(horizontal = 24.dp, vertical = 16.dp)
+    val weight = s.textWeight(500); val fam = s.homeFamily()
+    Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(16.dp, if (list) Alignment.End else Alignment.Start), verticalAlignment = Alignment.Top) {
+        if (days.isNotEmpty()) Row(card, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+            days.forEach { (name, icon, hi, lo) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Txt(name, 22f, fg.copy(alpha = fg.alpha * .78f), weight, fam, lineHeight = 32f, translate = false)
+                    if (icon.isNotEmpty()) Icon("w-$icon", fg, 30.dp, 1.7f)
+                    Row { Txt("$hi°", 24f, fg, weight, fam, -.1f, 32f, translate = false); Txt("$lo°", 24f, fg.copy(alpha = fg.alpha * .6f), weight, fam, -.1f, 32f, Modifier.padding(start = 8.dp), translate = false) }
+                }
+            }
+        }
+        if (evs.isNotEmpty()) Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            evs.take(3).forEach { e ->
+                Row(Modifier.widthIn(max = 392.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Txt(Info.eventWhen(s, e.optLong("start"), e.optBoolean("allDay")), 24f, fg, 600, fam, -.1f, 32f, translate = false)
+                    Txt(e.optString("title"), 24f, fg, weight, fam, -.1f, 32f, translate = false)
+                }
+            }
+        }
+        if (home.isNotEmpty()) Column(card, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            home.forEach { (icon, text) ->
+                Row(Modifier.widthIn(max = 392.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, fg, 30.dp, 1.7f); Txt(text, 24f, fg, weight, fam, -.1f, 32f, translate = false)
+                }
+            }
+        }
     }
 }
 
@@ -506,12 +572,12 @@ private fun RecsRow(s: Shore, h: HomeScreen) {
     val R = s.recsFor(apps.getOrNull(h.i)) ?: return; val W = R.items
     val active = h.zone == "recs"; val r = if (active) h.r.coerceIn(0, W.size - 1) else 0; val head = s.watchRow
     val off = animated(((r - 2) * 376f).coerceIn(0f, (W.size * 376f - 24f - 1640f).coerceAtLeast(0f)), s)
-    Box(Modifier.at(0f, if (head) 664f else 696f).size(1920.dp, 348.dp).alpha(animated(if (active) 1f else .72f, s))) {
+    Box(Modifier.at(0f, if (head) 664f else 712f).size(1920.dp, 348.dp).alpha(animated(if (active) 1f else .72f, s))) {
         if (head) Box(Modifier.at(140f, 0f)) { Txt("Continue watching", 28f, ink.ink, 500, s.homeFamily(), shadow = s.photo) }
-        Box(Modifier.at(0f, 52f).size(1920.dp, 216.dp).fadeEdges(off > 0, W.size * 376f - off > 1780f, 140.dp, true, 0f)) {
+        Box(Modifier.at(0f, if (head) 52f else 16f).size(1920.dp, 216.dp).fadeEdges(off > 0, W.size * 376f - off > 1780f, 140.dp, true, 0f)) {
             W.forEachIndexed { n, it ->
                 val f = animated(if (active && n == r) 1f else 0f, s, 140)
-                Box(Modifier.at(140f + n * 376f - off, 0f).size(352.dp, 198.dp).graphicsLayer { val k = 1 + .04f * f; scaleX = k; scaleY = k }
+                Box(Modifier.at(140f + n * 376f - off, 0f).size(352.dp, 198.dp)
                     .clip(RoundedCornerShape(14.dp)).background(Color(0x9E181A1E))) {
                     val img = rememberBitmap("rec:${it.card}") { if (it.card.isNotEmpty()) Bitmaps.rec(c, s, it.card) else null }
                     if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -524,7 +590,7 @@ private fun RecsRow(s: Shore, h: HomeScreen) {
             }
         }
         if (active) W.getOrNull(r)?.let {
-            Column(Modifier.at(140f + r * 376f - off, 268f).widthIn(max = 640.dp)) {
+            Column(Modifier.at(140f + r * 376f - off, if (head) 268f else 232f).widthIn(max = 640.dp)) {
                 Txt(it.title, 28f, if (s.photo) Color.White else ink.ink, 500, s.homeFamily(), lineHeight = 36f, shadow = s.photo, translate = false)
                 if (it.sub.isNotEmpty()) Txt(it.sub, 24f, (if (s.photo) Color.White else ink.ink).copy(alpha = .72f), 500, s.homeFamily(), lineHeight = 30f, shadow = s.photo, translate = false)
             }
@@ -619,17 +685,10 @@ private fun Tile(s: Shore, a: AppEntry, m: DockMode, focus: Boolean, f: Float) {
 
 @Composable
 private fun InputRow(s: Shore, h: HomeScreen, preview: Boolean) {
-    val ink = s.ink
-    Row(Modifier.at(208f, 560f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        s.inputRow.forEachIndexed { n, id ->
-            val a = s.app(id) ?: return@forEachIndexed
-            val focus = !preview && h.zone == "inputs" && h.ii == n
-            Row(Modifier.height(64.dp).background(if (focus) ink.ink.copy(alpha = .16f) else Color.Transparent, RoundedCornerShape(30.dp)).padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                AppMark(s, a, 40.dp, 32.dp, ink.ink); Box(Modifier.width(10.dp))
-                Txt(s.nameOf(a), 28f, ink.ink, 500, s.homeFamily(), shadow = s.photo, translate = false)
-            }
-        }
+    // As renderInputRow() in main.js: the Home controls' style with the input icon, just above the Dock's left edge.
+    val (x, y, _) = dockBox(s, s.visibleHome.size, s.shelfLifted && !preview)
+    Box(Modifier.at(x + 2f, y - 84f)) {
+        UtilButtons(s, s.inputRow.mapNotNull { id -> s.app(id)?.let { "input" to s.nameOf(it) } }, if (!preview && h.zone == "inputs") h.ii else -1, false)
     }
 }
 
@@ -637,29 +696,51 @@ private fun InputRow(s: Shore, h: HomeScreen, preview: Boolean) {
 @Composable
 private fun ListApps(s: Shore, h: HomeScreen, preview: Boolean) {
     val c = LocalContext.current; val ink = s.ink; val apps = s.visibleHome; val w = s.wallOf()
-    val glass = s.v("focus") == "glass"
+    val glass = s.v("focus") == "glass"; val mode = s.v("apps")
     val pitch = 128f; val firstTop = 148f
     val sel = h.i.coerceIn(0, (apps.size - 1).coerceAtLeast(0))
-    val first = (sel - 3).coerceIn(0, (apps.size - 6).coerceAtLeast(0))
+    // As scroll.photo in main.js: the window stays put while focus is between its 2nd and 4th row.
+    val first = h.listFirst.coerceIn(sel - 3, (sel - 1).coerceAtLeast(0)).coerceIn(0, (apps.size - 5).coerceAtLeast(0))
+    if (first != h.listFirst) androidx.compose.runtime.SideEffect { h.listFirst = first }
     val off = animated(first * pitch, s)
     val layer = rememberBitmap("L" + w.id + s.v("material")) { if (s.photo && glass) Bitmaps.asset(c, Catalog.material(w, s.v("material")), 2) else null }
-    val size = when (s.v("tsize")) { "small" -> 72f; "large" -> 100f; else -> 88f }
+    val base = when (s.v("tsize")) { "small" -> 72f; "large" -> 100f; else -> 88f }
+    val weight = s.textWeight(Fonts.role(s.v("font"), 0).weight); val family = s.homeFamily()
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    fun widthOf(name: String, size: Float) = measurer.measure(name, androidx.compose.ui.text.TextStyle(fontSize = size.sp,
+        fontWeight = androidx.compose.ui.text.font.FontWeight(weight), fontFamily = family, letterSpacing = (-1.8f).sp), maxLines = 1, softWrap = false).size.width.toFloat()
     Box(Modifier.at(112f, 72f).size(1200.dp, 944.dp).fadeEdges(true, true, 164.dp, false, 0f)) {
         apps.forEachIndexed { n, id ->
             val a = s.app(id) ?: return@forEachIndexed
             val focus = !preview && h.zone == "apps" && n == sel
             val f = animated(if (focus) 1f else 0f, s, 160)
             val rest = if (glass) .84f else .62f
-            Box(Modifier.at(0f, firstTop + n * pitch - off)) {
-                Row(Modifier.height(134.dp)
-                    .then(if (glass && f > 0) (if (s.photo) Modifier.glass(layer, 38.dp, Color(if (w.light) 0x330C0A08 else 0x1F0C0A08)) else Modifier.plate(f, ink, false, 38.dp)) else Modifier)
-                    .alpha(rest + (1 - rest) * f)
-                    .graphicsLayer { if (!glass) { val k = 1 + .05f * f; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.03f, .5f) } }
-                    .padding(start = 28.dp, end = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (s.v("apps") != "text") { AppMark(s, a, 72.dp, 56.dp, ink.ink); Box(Modifier.width(28.dp)) }
-                    Txt(s.nameOf(a), size, ink.ink, s.textWeight(Fonts.role(s.v("font"), 0).weight), s.homeFamily(), -1.8f, size * 1.18f, Modifier.widthIn(max = 992.dp), shadow = s.photo, translate = false)
+            val name = s.nameOf(a)
+            // photoLabel(): 88 px, 76 when the name is wider than 992.
+            val size = androidx.compose.runtime.remember(name, base, weight, family) { if (base == 88f && widthOf(name, 88f) > 992f) 76f else base }
+            val plateW = when (mode) {
+                "icons" -> 144f
+                "text" -> (minOf(widthOf(name, size), 992f) + 84f).coerceIn(280f, 1076f)
+                else -> (minOf(widthOf(name, size), 992f) + 184f).coerceIn(360f, 1176f)
+            }
+            Box(Modifier.at(0f, firstTop + n * pitch - off).size(plateW.dp, 134.dp)
+                .then(if (glass && f > 0) (if (s.photo) Modifier.glass(layer, 38.dp, Color(if (w.light) 0x330C0A08 else 0x1F0C0A08)) else Modifier.plate(f, ink, false, 38.dp)) else Modifier)) {
+                Box(Modifier.fillMaxSize().alpha(rest + (1 - rest) * f)
+                    .graphicsLayer { if (!glass) { val k = 1 + .05f * f; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(28f / plateW, .5f) } }) {
+                    if (mode != "text") Box(Modifier.at(28f, if (mode == "icons") 20f else 32f)) {
+                        if (mode == "icons") AppMark(s, a, 88.dp, 88.dp, ink.ink, glyph = 72.dp) else AppMark(s, a, 84.dp, 64.dp, ink.ink, glyph = 54.dp)
+                    }
+                    if (mode != "icons") Box(Modifier.at(if (mode == "text") 28f else 128f, if (size == 76f) 10.36f else 9.68f)) {
+                        Txt(name, size, ink.ink, weight, family, -1.8f, size * 1.18f, Modifier.widthIn(max = 992.dp), shadow = s.photo, translate = false)
+                    }
                 }
             }
+        }
+    }
+    // Icons only: the focused app's name beside its row (.l-list .app-focus-name, 40 px at x 280).
+    if (mode == "icons" && h.zone == "apps" && !preview) apps.getOrNull(sel)?.let { id ->
+        Box(Modifier.at(280f, 72f + firstTop + (sel - first) * pitch + 67f - 24f)) {
+            Txt(s.app(id)?.let { s.nameOf(it) } ?: "", 40f, ink.ink, weight, family, -.6f, 48f, Modifier.widthIn(max = 1056.dp), shadow = s.photo, translate = false)
         }
     }
 }

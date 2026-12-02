@@ -25,6 +25,7 @@ object Info {
     var ha by mutableStateOf(JSONObject())
     var news by mutableStateOf("")
     var calendar by mutableStateOf("")
+    var events by mutableStateOf(listOf<JSONObject>())  // up to three within three days, for the Widgets card
     /** Continue watching: rows apps publish to Android's Watch Next list (WatchNext.java). */
     data class Watch(val id: String, val pkg: String, val title: String, val sub: String, val progress: Float, val card: Boolean)
     var watch by mutableStateOf(listOf<Watch>())
@@ -86,7 +87,7 @@ object Info {
             out += "w-moon" to T(if (m >= 60) "Sleep in ${m / 60} hr ${m % 60} min" else "Sleep in $m min")
         }
         adLine(s).takeIf { it.isNotEmpty() }?.let { out += "shield" to T(it) }
-        if (s.on("ccal") && calendar.isNotEmpty()) out += "calendar" to calendar
+        if (s.on("ccal") && calendar.isNotEmpty() && widgetEvents(s).isEmpty()) out += "calendar" to calendar
         return out
     }
 
@@ -112,7 +113,7 @@ object Info {
     fun capDate(s: Shore): CapDate? {
         val date = if (s.on("cdate")) dateText() else ""
         val w = if (s.on("cweather")) weatherText(s).orEmpty() else ""
-        val inside = Ha.inside(s)
+        val inside = if (widgetHome(s).isNotEmpty()) "" else Ha.inside(s) // the Home card shows it
         if (date.isEmpty() && w.isEmpty() && inside.isEmpty()) return null
         val icon = if (w.isNotEmpty() && s.on("wicon")) weatherIcon() else ""
         return CapDate(date + if (date.isNotEmpty() && w.isNotEmpty()) "  ·  " else "", icon,
@@ -122,11 +123,42 @@ object Info {
     /** Weekday, day and month in the TV's language, no year (dateText() in main.js: "понеділок, 26 жовтня"). */
     fun dateText(): String = java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMM"), Locale.getDefault()).format(Date())
 
+    // ---- Widgets add-on (addons/widgets.js): forecast, upcoming events, Smart home
+    fun widgetsOn(s: Shore) = s.on("cwidget") && !s.shelf
+
+    /** Today and the next two days in the chosen unit: (day name, icon, high, low). */
+    fun widgetDays(s: Shore): List<List<String>> {
+        if (!widgetsOn(s) || !s.on("cweather")) return emptyList()
+        val w = weather ?: return emptyList(); if (System.currentTimeMillis() - w.optLong("at") > 3 * 3600_000L) return emptyList()
+        val a = w.optJSONArray("days") ?: return emptyList(); val f = s.v("wunit") == "f"
+        fun u(c: Double) = Math.round(if (f) c * 9 / 5 + 32 else c).toString()
+        return (0 until a.length()).mapNotNull { n -> a.optJSONObject(n)?.let { d ->
+            val day = if (n == 0) T("Today") else runCatching { java.text.SimpleDateFormat("EEE", Locale.getDefault()).format(java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(d.optString("date"))!!) }.getOrDefault("")
+            listOf(day, iconFor(d.optInt("code"), true), u(d.optDouble("hi")), u(d.optDouble("lo")))
+        } }
+    }
+
+    fun widgetEvents(s: Shore): List<JSONObject> = if (!widgetsOn(s) || !s.on("ccal")) emptyList() else events
+
+    /** Inside reading, lights on and open doors or windows, at most three rows: (icon, text). */
+    fun widgetHome(s: Shore): List<Pair<String, String>> {
+        if (!widgetsOn(s) || !Ha.shown(s)) return emptyList()
+        val m = Ha.model(); val out = mutableListOf<Pair<String, String>>()
+        Ha.inside(s).takeIf { it.isNotEmpty() }?.let { out += "w-thermo" to it }
+        val lit = m.rooms.sumOf { it.on }
+        if (lit > 0) out += "w-bulb" to T(if (lit == 1) "1 light on" else "$lit lights on")
+        m.open.take(2).forEach { out += "w-door" to it }
+        return out.take(3)
+    }
+
     /** weather.js iconName(): clear and partly cloudy have night versions; "" when old or unknown. */
     fun weatherIcon(): String {
         val w = weather ?: return ""
         if (System.currentTimeMillis() - w.optLong("at") > 3 * 3600_000L) return ""
-        val code = w.optInt("code"); val day = w.optInt("day", 1) != 0
+        return iconFor(w.optInt("code"), w.optInt("day", 1) != 0)
+    }
+
+    fun iconFor(code: Int, day: Boolean): String {
         return when {
             code == 0 -> if (day) "sun" else "moon"
             code <= 2 -> if (day) "partly" else "partly-night"
@@ -155,11 +187,12 @@ object Info {
         val np = runCatching { JSONObject(NowPlayingService.info(c, s.on("clook"))) }.getOrNull()
         val now = System.currentTimeMillis()
         val slow = now - slowAt > 60_000
-        var haJ: JSONObject? = null; var cal: String? = null; var head: String? = null
+        var haJ: JSONObject? = null; var cal: String? = null; var head: String? = null; var evs: List<JSONObject>? = null
         if (slow) {
             slowAt = now
             if (s.on("aha")) haJ = runCatching { JSONObject(HomeAssistant.get(c).info()) }.getOrNull()
             if (s.on("ccal")) cal = runCatching { nextEvent(s) }.getOrNull()
+            if (s.on("ccal") && s.on("cwidget")) evs = runCatching { upcoming(s) }.getOrNull()
             if (s.on("cnews")) runCatching { News.get(c).refresh(newsFeed(s), false) }
         }
         // One headline at a time, the next every 20 seconds (NEWS_EVERY); the cache is a cheap read.
@@ -177,7 +210,7 @@ object Info {
                 if (np.optBoolean("playing")) pausedUntil = 0L
                 playing = np
             }
-            haJ?.let { ha = it }; cal?.let { calendar = it }; head?.let { news = it }
+            haJ?.let { ha = it }; cal?.let { calendar = it }; evs?.let { events = it }; head?.let { news = it }
             wn?.let { (allowed, items) -> watchAllowed = allowed; if (items != watch) watch = items }
         }
     }
@@ -199,19 +232,29 @@ object Info {
     private fun nextEvent(s: Shore): String {
         val addr = s.phone?.calendar().orEmpty(); if (addr.isEmpty()) return ""
         val o = JSONObject(CalendarFeed.get(s.ctx).next(addr)); if (!o.has("title") || o.optLong("start") <= 0) return ""
-        val start = o.optLong("start"); val now = System.currentTimeMillis()
+        return eventWhen(s, o.optLong("start"), o.optBoolean("allDay")) + " · " + o.optString("title")
+    }
+
+    private fun upcoming(s: Shore): List<JSONObject> {
+        val addr = s.phone?.calendar().orEmpty(); if (addr.isEmpty()) return emptyList()
+        val a = org.json.JSONArray(CalendarFeed.get(s.ctx).upcoming(addr))
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.optLong("start") > 0 }
+    }
+
+    /** "Today 18:30", "Tomorrow", "Monday 9:00 AM" or "Now" (eventWhen() in main.js). */
+    fun eventWhen(s: Shore, start: Long, allDay: Boolean): String {
+        val now = System.currentTimeMillis()
         val d = Calendar.getInstance().apply { timeInMillis = start }; val today = Calendar.getInstance()
         val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
         fun same(a: Calendar, b: Calendar) = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
         val day = when { same(d, today) -> T("Today"); same(d, tomorrow) -> T("Tomorrow")
             else -> java.text.SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(start)) }
-        val at = when {
-            o.optBoolean("allDay") -> day
+        return when {
+            allDay -> day
             start <= now -> T("Now")
             s.v("cformat") == "24" -> day + " " + java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(start))
             else -> day + " " + java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(start))
         }
-        return at + " · " + o.optString("title")
     }
 
     /** NEWS_OUTLETS in main.js: id to (short name, feed). Google News and the phone's own feed are not listed. */
@@ -273,9 +316,16 @@ object Info {
         for (n in names) {
             val geo = get("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&language=${T.lang}&name=" + URLEncoder.encode(n, "UTF-8"))
             val hit = geo?.optJSONArray("results")?.optJSONObject(0) ?: continue
-            val f = get("https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&timezone=auto&latitude=${hit.optDouble("latitude")}&longitude=${hit.optDouble("longitude")}")
+            val f = get("https://api.open-meteo.com/v1/forecast?current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3&timezone=auto&latitude=${hit.optDouble("latitude")}&longitude=${hit.optDouble("longitude")}")
             val cur = f?.optJSONObject("current") ?: return null
-            return JSONObject().put("temp", cur.optDouble("temperature_2m")).put("code", cur.optInt("weather_code")).put("day", cur.optInt("is_day", 1)).put("at", System.currentTimeMillis())
+            // Today and the next two days, for the Widgets forecast (weather.js keeps the same).
+            val d = f.optJSONObject("daily"); val days = org.json.JSONArray()
+            val time = d?.optJSONArray("time"); val hi = d?.optJSONArray("temperature_2m_max"); val lo = d?.optJSONArray("temperature_2m_min"); val code = d?.optJSONArray("weather_code")
+            if (time != null && hi != null && lo != null && code != null) for (n in 0 until minOf(3, time.length())) {
+                if (hi.isNull(n) || lo.isNull(n)) continue
+                days.put(JSONObject().put("date", time.optString(n)).put("code", code.optInt(n)).put("hi", hi.optDouble(n)).put("lo", lo.optDouble(n)))
+            }
+            return JSONObject().put("temp", cur.optDouble("temperature_2m")).put("code", cur.optInt("weather_code")).put("day", cur.optInt("is_day", 1)).put("days", days).put("at", System.currentTimeMillis())
         }
         return null
     }

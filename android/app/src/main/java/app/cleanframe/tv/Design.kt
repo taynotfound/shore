@@ -119,6 +119,9 @@ object Icons {
         "power" to p("M12 3.5v8", "M7 6.2a7.5 7.5 0 1 0 10 0"),
         "shield" to listOf(E.P("M12 3.5 19 6v5.5c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6Z"), E.P("m9 12 2.2 2.2L15.5 10")),
         "calendar" to listOf(E.R(4f, 5.5f, 16f, 14.5f, 2f), E.P("M4 10h16M8.5 3.5v4M15.5 3.5v4")),
+        "w-thermo" to listOf(E.P("M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0Z"), E.P("M12 9v8")),
+        "w-bulb" to listOf(E.P("M9.5 17.5h5M10.5 20.5h3M12 3.5a6 6 0 0 0-3.5 10.9V16h7v-1.6A6 6 0 0 0 12 3.5Z")),
+        "w-door" to listOf(E.P("M6 20.5v-16h9v16M4 20.5h16"), E.P("M15 5.5l3.5 1.5v13.5"), E.C(12.5f, 12.5f, .8f)),
         // Weather, from main.js SVG (w-*), named as weather.js iconName().
         "w-sun" to listOf(E.C(12f, 12f, 4f), E.P("M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4")),
         "w-moon" to listOf(E.P("M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z")),

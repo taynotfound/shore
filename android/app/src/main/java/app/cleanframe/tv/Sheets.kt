@@ -42,7 +42,7 @@ fun Sheet(s: Shore, title: String, crumb: String = "", content: @Composable () -
         if (crumb.isNotEmpty()) Row(Modifier.at(140f, 68f), verticalAlignment = Alignment.CenterVertically) {
             Icon("left", s.ink.mute, 24.dp, 2f); Box(Modifier.width(8.dp)); Txt(crumb, 28f, s.ink.mute, 500, spacing = -.2f)
         }
-        Box(Modifier.at(if (crumb.isEmpty()) 112f else 140f, if (crumb.isEmpty()) 72f else 132f)) { Txt(title, 56f, s.ink.ink, 500, spacing = -1.6f, lineHeight = 68f) }
+        Box(Modifier.at(140f, if (crumb.isEmpty()) 72f else 132f)) { Txt(title, 56f, s.ink.ink, 500, spacing = -1.6f, lineHeight = 68f) }
         content()
         s.note?.let { Box(Modifier.at(1100f, 968f)) { Txt(it, 26f, s.ink.mute, maxLines = 2, modifier = Modifier.width(700.dp)) } }
         s.error?.let { Box(Modifier.at(1100f, 968f)) { Txt(it, 26f, s.ink.warn, maxLines = 2, modifier = Modifier.width(700.dp)) } }
@@ -325,41 +325,85 @@ class PinScreen(val what: String, val then: () -> Unit) : Screen() {
 /** Every installed app and the inputs, five to a row. OK opens; Long OK adds to or removes from Home. */
 class AllAppsScreen : Screen() {
     var i by mutableIntStateOf(0)
+    var zone by mutableStateOf("grid")   // head (Search, Apps on Home) or grid
+    var h by mutableIntStateOf(0)
+    var top by mutableIntStateOf(0)      // the first of three visible rows (t.top in main.js)
     fun list(s: Shore) = (s.installed + s.inputs).sortedBy { s.nameOf(it).lowercase() }
 
     override fun key(s: Shore, k: String) {
-        val l = list(s); if (l.isEmpty()) { if (k == "back") s.pop(); return }
+        val l = list(s)
         if (k.startsWith("char:")) { s.push(SearchScreen(k.removePrefix("char:"))); return }
+        if (zone == "head" || l.isEmpty()) {
+            when (k) {
+                "left" -> if (h > 0) h--
+                "right" -> if (h < 1) h++
+                "down" -> if (l.isNotEmpty()) zone = "grid"
+                "ok" -> if (h == 0) s.push(SearchScreen()) else s.push(EditorScreen())
+                "back" -> s.pop()
+            }
+            if (l.isEmpty() && k == "up") zone = "head"
+            return
+        }
         when (k) {
             "left" -> if (i % 5 > 0) i--
             "right" -> if (i % 5 < 4 && i < l.size - 1) i++
-            "up" -> if (i >= 5) i -= 5
+            "up" -> if (i >= 5) i -= 5 else { zone = "head"; h = 0 }
             "down" -> if (i + 5 < l.size) i += 5 else if (i / 5 < (l.size - 1) / 5) i = l.size - 1
             "ok" -> s.launch(l[i].id)
             "hold" -> { val a = l[i]; if (a.id in s.home) { if (s.homeRemove(a.id)) s.note = "${s.nameOf(a)} is off Home." } else if (s.homeAdd(a.id)) s.note = "${s.nameOf(a)} is on Home." }
             "back" -> s.pop()
         }
+        val row = i / 5; val rows = (l.size + 4) / 5
+        if (row < top) top = row; if (row > top + 2) top = row - 2
+        top = top.coerceIn(0, (rows - 3).coerceAtLeast(0))
     }
 
+    /** As the apps sheet in main.js: 320×216 tiles on a 344×240 grid, three rows in view, a glass plate on focus. */
     @Composable override fun Draw(s: Shore) = Sheet(s, "All apps") {
         val l = list(s); val ink = s.ink
-        if (l.isEmpty()) { Box(Modifier.at(112f, 232f)) { Txt(if (s.catalogError) "Could not read installed apps." else "Loading installed apps…", 32f, ink.mute) }; return@Sheet }
-        val rowOf = i / 5; val shift = animated(((rowOf - 1).coerceAtLeast(0) * 240f), s, 220)
+        HeadButtons(s, listOf("search" to "Search", "home" to "Apps on Home"), if (zone == "head") h else -1)
+        if (l.isEmpty()) { Box(Modifier.at(140f, 148f)) { Txt(if (s.catalogError) "Could not read installed apps." else "Loading installed apps…", 30f, ink.mute, 500, spacing = -.2f) }; return@Sheet }
+        val rows = (l.size + 4) / 5
+        val shift = animated(top * 240f, s, 220)
         Box(Modifier.at(112f, 232f).size(1696.dp, 720.dp).clip(RoundedCornerShape(0.dp))) {
             l.forEachIndexed { n, a ->
                 val x = (n % 5) * 344f; val y = (n / 5) * 240f - shift
-                if (y > -240f && y < 720f) Box(Modifier.at(x, y)) {
-                    FocusRow(s, n == i, Modifier.size(320.dp, 216.dp), 28f) { fg, mute ->
-                        Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(176.dp, 96.dp), contentAlignment = Alignment.Center) { AppMark(s, a, 144.dp, 96.dp, fg) }
-                            Txt(s.nameOf(a), 28f, fg, 500, modifier = Modifier.padding(top = 14.dp), translate = false)
-                            if (a.id in s.home) Txt("On Home", 22f, mute, 500)
-                        }
+                if (y > -240f && y < 720f) Box(Modifier.at(x, y).size(320.dp, 216.dp).plate(animated(if (zone == "grid" && n == i) 1f else 0f, s, 140), ink, s.photo, 32.dp)) {
+                    val f = if (zone == "grid" && n == i) 1f else 0f
+                    Box(Modifier.at(100f, 30f).alpha(.88f + .12f * f).graphicsLayer { translationY = -3f * f * density; scaleX = 1 + .04f * f; scaleY = 1 + .04f * f }) {
+                        AppMark(s, a, 120.dp, 72.dp, ink.ink, glyph = 58.dp)
+                    }
+                    Box(Modifier.at(12f, 114f).width(296.dp), contentAlignment = Alignment.TopCenter) {
+                        Txt(s.nameOf(a), 34f, ink.ink, 500, spacing = -.6f, lineHeight = 44f, translate = false)
+                    }
+                    if (a.id in s.home) Row(Modifier.at(8f, 164f).size(304.dp, 36.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                        val c = if (f > 0f) ink.ink else ink.mute
+                        Box(Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c), contentAlignment = Alignment.Center) { Icon("check", ink.ground, 18.dp, 2.4f) }
+                        Txt("On Home", 28f, c, 500, lineHeight = 36f)
                     }
                 }
             }
         }
-        Box(Modifier.at(140f, 968f)) { OkHint(s, "Opens. Hold OK to add to or remove from Home. Type to search.") }
+        if (top > 0) Box(Modifier.at(940f, 192f)) { Icon("up", ink.mute, 40.dp, 1.8f) }
+        if (rows - top > 3) Box(Modifier.at(940f, 976f)) { Icon("down", ink.mute, 40.dp, 1.8f) }
+    }
+}
+
+/** The buttons at the top right of a sheet (.s-head .btn): icon and label, solid when focused. */
+@Composable
+fun HeadButtons(s: Shore, list: List<Pair<String, String>>, focus: Int) {
+    val ink = s.ink
+    Box(Modifier.at(0f, 72f).width(1808.dp), contentAlignment = Alignment.TopEnd) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            list.forEachIndexed { n, (icon, label) ->
+                val on = n == focus
+                Row(Modifier.height(64.dp).background(if (on) ink.solid else Color.Transparent, RoundedCornerShape(32.dp)).padding(start = 24.dp, end = 30.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val c = if (on) ink.solidInk else if (focus >= 0) ink.mute else ink.faint
+                    Icon(icon, c, 30.dp, 1.6f); Txt(label, 30f, c, 500, spacing = -.3f)
+                }
+            }
+        }
     }
 }
 

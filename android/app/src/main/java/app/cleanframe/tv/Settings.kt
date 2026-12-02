@@ -306,7 +306,12 @@ class DetailScreen(val group: String, val app: String = "", val part: String = "
                         reason = if (flat) "Album art needs a Photo background." else if (s.on("clook")) "Sends only the artist, title and album." else "Uses only the cover the music app provides."),
                     Section("Album art dimming", options(s, "npdim", listOf("none", "soft", "strong"), flat || !s.on("cart")), true),
                     Section("", listOf(Item("Music view", listOfNotNull(if (s.on("plyric")) "Lyrics" else null, if (s.on("pbeat")) "Beat pulse" else null).joinToString(", ") { T(it) }.ifEmpty { "Off" }, act = { it.push(DetailScreen("musicview")) }))))
-            "musicview" -> listOf(Section("", options(s, "plyric", listOf("on")) + options(s, "pword", listOf("on"), !s.on("plyric")) + options(s, "pqueue", listOf("on"))))
+            // As the musicview page in main.js: Translate lyrics and Beat pulse too. Beat pulse asks Android for the audio permission.
+            "musicview" -> listOf(Section("", options(s, "plyric", listOf("on")) + options(s, "pword", listOf("on"), !s.on("plyric")) + options(s, "ptrans", listOf("on"), !s.on("plyric")) +
+                listOf(choice(s, "pbeat", "on", act = { sh -> sh.toggle("pbeat"); if (sh.on("pbeat") && !Beat.allowed(sh.ctx)) sh.bridge.beatAllow() })) + options(s, "pqueue", listOf("on")),
+                reason = if (s.on("pbeat")) "The pulse follows the TV’s sound, never the microphone. Android still calls this permission recording audio."
+                    else if (s.on("ptrans") && s.on("plyric")) "Synced lyrics are sent to Google Translate, line by line, into the TV’s language."
+                    else "Lyrics come from LRCLIB. Only the artist, title, album and length are sent."))
             "news" -> listOf(
                 Section("", listOf(choice(s, "cnews", "on", label = "Headlines under the clock"))),
                 Section("Source", options(s, "nsrc", (Axes.VALUES["nsrc"] ?: emptyList()).filter { it != "phone" || s.phone != null }, !s.on("cnews"))))
