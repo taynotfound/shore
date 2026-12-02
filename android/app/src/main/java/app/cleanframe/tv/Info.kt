@@ -88,7 +88,25 @@ object Info {
         }
         adLine(s).takeIf { it.isNotEmpty() }?.let { out += "shield" to T(it) }
         if (s.on("ccal") && calendar.isNotEmpty() && widgetEvents(s).isEmpty()) out += "calendar" to calendar
+        countdown(s)?.let { out += "gift" to it }
         return out
+    }
+
+    /**
+     * The nearest countdown set on the phone: "12 days to Christmas", "Tomorrow: Mum’s birthday" or "Today: …".
+     * Yearly ones come back each year; a one-off one disappears after its day.
+     */
+    fun countdown(s: Shore): String? {
+        val list = runCatching { org.json.JSONArray(s.phone?.countdowns() ?: "[]") }.getOrNull() ?: return null
+        val today = java.time.LocalDate.now()
+        val next = (0 until list.length()).mapNotNull { n ->
+            val o = list.optJSONObject(n) ?: return@mapNotNull null
+            var d = runCatching { java.time.LocalDate.parse(o.optString("date")) }.getOrNull() ?: return@mapNotNull null
+            if (o.optBoolean("yearly")) { d = runCatching { d.withYear(today.year) }.getOrDefault(d); if (d.isBefore(today)) d = d.plusYears(1) }
+            if (d.isBefore(today)) null else java.time.temporal.ChronoUnit.DAYS.between(today, d).toInt() to o.optString("name")
+        }.minByOrNull { it.first } ?: return null
+        val (days, name) = next
+        return when (days) { 0 -> T("Today: $name"); 1 -> T("Tomorrow: $name"); else -> T("$days days to $name") }
     }
 
     /** "12.4% blocked today" or "Blocking paused · 4 min" (adLine() in addons/adblock-ui.js); "" until the server answers. */

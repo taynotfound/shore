@@ -17,7 +17,7 @@ data class Wall(
 }
 
 /** An app or input that can sit on Home. Brand apps keep their bundled mark. */
-data class AppEntry(val id: String, val pkg: String, val name: String, val brand: String = "", val input: Boolean = false, val state: Int = 0)
+data class AppEntry(val id: String, val pkg: String, val name: String, val brand: String = "", val input: Boolean = false, val state: Int = 0, val folder: Boolean = false)
 
 object Catalog {
     /** Brand id → Android TV package, from device-android.js. */

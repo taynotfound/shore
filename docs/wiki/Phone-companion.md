@@ -36,6 +36,10 @@ Reorder Home with the arrows, remove an app, or add one of the other installed a
 
 Type on the phone instead of with the remote. While Shore is on screen the text goes to Shore's [Search](Search-and-settings#search) (Enter opens the first result). In other apps it replaces the text of the focused field, such as a search box or a password, once you turn on the optional *Shore phone keyboard* under the TV's *Settings › Accessibility*. That service is separate from the Home button one and looks for the field only when the phone sends text. The text travels in the request body on your Wi-Fi, never in a URL.
 
+## Open on the TV
+
+On the *Keyboard* tab, paste a link to a video, film or song and press *Open*. YouTube (also *youtu.be* and Shorts links), Netflix, Twitch, Spotify, Disney+, Prime Video, Apple TV, Max, Plex, Vimeo and Dailymotion links open in their TV app; anything else in whatever opens web links on the TV, if anything does. Text around the link is fine. Locked apps still ask for the PIN on the TV, and Kids mode only opens the kids' apps. Shore has to be open on the TV.
+
 ## Add-ons
 
 The server address and password or token for [Home Assistant and Pi-hole or AdGuard](Add-ons), typed on the phone and kept on the TV. This tab shows only while one of those add-ons is on.

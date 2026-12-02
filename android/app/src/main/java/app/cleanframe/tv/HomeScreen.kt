@@ -121,11 +121,15 @@ class HomeScreen : Screen() {
     private fun quick(s: Shore, id: String) {
         val a = s.app(id) ?: return
         val icon: (Shore) -> Unit = { it.push(SettingsScreen()); it.push(DetailScreen("appicon", app = id)) }
+        if (a.folder) { s.push(MessageScreen(s.nameOf(a), "Quick actions", listOf(
+            "Open" to { it: Shore -> it.launch(id) }, "Rename" to { it: Shore -> it.push(FolderPickScreen("", rename = id)) },
+            "Move" to { it: Shore -> editor(it, id, false) }, "Ungroup" to { it: Shore -> it.ungroup(id) }))); return }
         s.push(MessageScreen(s.nameOf(a), "Quick actions", if (a.input) listOf(
             "Switch" to { it: Shore -> it.launch(id) }, "Rename" to { it: Shore -> it.push(SettingsScreen()); it.push(DetailScreen("inputname", id)) },
             "Icon" to icon, "Hide from Home" to { it: Shore -> it.hidein = it.hidein + id; it.save() })
         else listOfNotNull("Open" to { it: Shore -> it.launch(id) },
-            "Move" to { it: Shore -> editor(it, id, false) }, "Icon" to icon, "Remove" to { it: Shore -> editor(it, id, true) },
+            "Move" to { it: Shore -> editor(it, id, false) }, if (id in s.home) "Folder" to { it: Shore -> it.push(FolderPickScreen(id)) } else null,
+            "Icon" to icon, "Remove" to { it: Shore -> editor(it, id, true) },
             if (a.pkg.isNotEmpty()) "App info" to { it: Shore -> if (!it.bridge.appInfo(a.pkg)) it.error = "Couldn’t open App info." } else null)))
     }
     /** Continue watching or a Top Shelf item, through the owning app's PIN. Shelf links fall back to launching the app. */

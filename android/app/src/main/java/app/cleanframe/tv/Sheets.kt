@@ -400,7 +400,7 @@ fun HeadButtons(s: Shore, list: List<Pair<String, String>>, focus: Int) {
                 Row(Modifier.height(64.dp).background(if (on) ink.solid else Color.Transparent, RoundedCornerShape(32.dp)).padding(start = 24.dp, end = 30.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val c = if (on) ink.solidInk else if (focus >= 0) ink.mute else ink.faint
-                    Icon(icon, c, 30.dp, 1.6f); Txt(label, 30f, c, 500, spacing = -.3f)
+                    if (icon.isNotEmpty()) Icon(icon, c, 30.dp, 1.6f); Txt(label, 30f, c, 500, spacing = -.3f)
                 }
             }
         }

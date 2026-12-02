@@ -222,7 +222,7 @@ class DetailScreen(val group: String, val app: String = "", val part: String = "
                 listOf(Section("", listOf(Item("Kids mode", if (s.kids) "On" else "Off", tick = true, applied = s.kids, disabled = !pin,
                     act = { sh -> if (sh.kids) sh.push(PinScreen("Kids mode") { Kids.set(sh, false) }) else Kids.set(sh, true) })),
                     reason = if (pin) "Home shows only the apps below, without All apps. Settings and turning it off need the PIN." else "Choose a PIN first."),
-                    Section("Apps for kids", s.home.mapNotNull { s.app(it) }.filter { !it.input }.map { a ->
+                    Section("Apps for kids", s.home.flatMap { s.folders[it]?.apps ?: listOf(it) }.mapNotNull { s.app(it) }.filter { !it.input }.map { a ->
                         Item(s.nameOf(a), tick = true, applied = a.id in s.kidsApps, app = a, act = { sh -> Kids.toggleApp(sh, a.id) }) })) }
             "layout" -> listOf(
                 Section("Layout", listOf(
@@ -518,6 +518,7 @@ class DetailScreen(val group: String, val app: String = "", val part: String = "
                 Item("Google TV Home", "Open the Google TV Home screen", act = { it.bridge.systemHome() }),
                 Item("TV settings", "Picture, sound and network settings", act = { it.bridge.settings() }),
                 Item("Parental lock", if (s.lock.pin.isEmpty()) "Off" else "On", act = { it.push(DetailScreen("lock")) }),
+                Item("Watch time", WatchTime.todayLine(s), act = { it.guarded { it.push(WatchTimeScreen()) } }),
                 Item("Setup and health", healthLine(s), act = { it.push(DetailScreen("health")) }),
                 Item("Shore updates", updateLine(s), act = { it.push(DetailScreen("updates")) }),
                 Item("Support Shore", "Ko-fi, with a code for your phone", more = true, act = { supportShore(it) }),

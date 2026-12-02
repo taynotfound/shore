@@ -81,6 +81,11 @@
         </form>
         <p id="typeStatus" class="quiet"></p>
       </section>
+      <section class="card">
+        <h2 id="openTitle" data-t="Open on the TV">Open on the TV</h2>
+        <p class="quiet" data-t="Paste a link to a video, film or song. YouTube, Netflix, Twitch, Spotify and more open in their TV app.">Paste a link to a video, film or song. YouTube, Netflix, Twitch, Spotify and more open in their TV app.</p>
+        <form id="openForm" class="inline"><input id="openUrl" aria-labelledby="openTitle" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" enterkeyhint="go" maxlength="2000" placeholder="https://"><button class="button primary" type="submit" data-t="Open">Open</button></form>
+      </section>
     </div>
     <!-- Add-ons switched on in Settings › Add-ons on the TV; the tab only shows while one is on. -->
     <div id="tab-addons" class="tab" hidden>
@@ -136,6 +141,18 @@
       <h2 data-t="News feed">News feed</h2>
       <p data-t="Saving an RSS or Atom feed makes it the source of the headlines under the clock. Other sources are in Settings › News on the TV.">Saving an RSS or Atom feed makes it the source of the headlines under the clock. Other sources are in Settings › News on the TV.</p>
       <form id="feedForm" class="inline"><input id="feed" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="https://"><button class="button" type="submit" data-t="Save">Save</button></form>
+    </section>
+
+    <section class="card">
+      <h2 data-t="Countdowns">Countdowns</h2>
+      <p data-t="Days to a birthday, a holiday or a trip, under the clock on the TV. The nearest one shows.">Days to a birthday, a holiday or a trip, under the clock on the TV. The nearest one shows.</p>
+      <ul id="cdList" class="applist"></ul>
+      <form id="cdForm" class="ha-form">
+        <input id="cdName" type="text" maxlength="40" autocomplete="off" placeholder="Name" data-tp="Name">
+        <input id="cdDate" type="date" aria-label="Date">
+        <label class="check"><input id="cdYearly" type="checkbox" checked> <span data-t="Every year">Every year</span></label>
+        <div class="backup-buttons"><button class="button primary" type="submit" data-t="Add">Add</button></div>
+      </form>
     </section>
 
     <section class="card">

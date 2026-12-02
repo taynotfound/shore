@@ -100,6 +100,9 @@ public final class DeviceBridge {
     @JavascriptInterface
     public String screenInfo() { return ScreenTime.info(context); }
 
+    /** Watch time: {"yyyy-MM-dd": {package: minutes}} for the last seven days. */
+    public String screenHistory() { return ScreenTime.history(context); }
+
     /** More minutes for today, after the PIN on the TV. */
     @JavascriptInterface
     public void screenExtend(String pkg, int minutes) { if (activity != null) ScreenTime.extend(context, pkg, minutes); }
@@ -241,6 +244,12 @@ public final class DeviceBridge {
         if (url.startsWith("http://") || !url.startsWith("https://") && !url.matches("[a-z][a-z0-9+.-]*://[^\\s]+")) return false;
         Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).setPackage(pkg);
         return start(intent); // false when the app has no matching link handler
+    }
+
+    /** Opens an https:// link in whatever app handles it (a browser, if the TV has one); false when none does. */
+    public boolean openView(String url) {
+        if (url == null || !url.matches("(?i)https?://\\S{4,2000}")) return false;
+        return start(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
     }
 
     /** {source, unsplash}: the chosen online photo source and whether Unsplash has a build-time key. */

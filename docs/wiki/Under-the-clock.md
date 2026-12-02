@@ -24,6 +24,10 @@ The TV fetches the feed at most every 30 minutes and keeps only titles, sources 
 
 The next event from your calendar's iCal address (Google Calendar, iCloud, Outlook and others share one), set in the phone companion. Repeating events are understood. The TV fetches it at most every 15 minutes and keeps only the next event.
 
+## Countdowns
+
+"12 days to Christmas": add up to eight countdowns in the phone companion, under *Photos › Countdowns*, with a name, a date and whether it comes back every year. The nearest one shows under the clock, as *Tomorrow: …* the day before and *Today: …* on the day. One-off countdowns disappear after their day. They stay on the TV.
+
 ## Now playing
 
 A small moving level meter and *Title · Artist — App* while something plays in another app, for example Spotify in the background. Android only shares media sessions with apps that have notification access, so allow **Shore Now playing** under *Settings › Apps › Special app access › Notification access*; the Music page has a shortcut. Shore reads only the active media session and ignores notifications themselves. The level meter is decoration and does not follow the music.

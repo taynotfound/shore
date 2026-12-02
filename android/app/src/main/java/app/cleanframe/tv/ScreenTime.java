@@ -116,12 +116,48 @@ final class ScreenTime {
     private static void count(Context c) {
         long now = SystemClock.elapsedRealtime(), spent = now - since;
         since = now;
-        if (front.isEmpty() || spent <= 0 || spent > 10 * 60000L || read(c, "limits").optInt(front, 0) <= 0) return; // a gap over 10 minutes was standby
+        if (front.isEmpty() || spent <= 0 || spent > 10 * 60000L) return; // a gap over 10 minutes was standby
         PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
         if (pm != null && !pm.isInteractive()) return;
+        history(c, front, spent);
+        if (read(c, "limits").optInt(front, 0) <= 0) return;
         rollover(c);
         JSONObject used = read(c, "used");
         try { used.put(front, used.optLong(front, 0) + spent); } catch (Exception ignored) { }
         prefs(c).edit().putString("used", used.toString()).apply();
+    }
+
+    /**
+     * Screen time summary: every app's time on screen for the last seven days, {"yyyy-MM-dd": {package: ms}}.
+     * It stays on the TV; Settings › TV › Screen time shows it. Shore itself is not counted.
+     */
+    private static void history(Context c, String pkg, long ms) {
+        if (pkg.equals(c.getPackageName())) return;
+        JSONObject all = read(c, "history"), day;
+        String today = today();
+        try {
+            day = all.optJSONObject(today); if (day == null) { day = new JSONObject(); all.put(today, day); }
+            day.put(pkg, day.optLong(pkg, 0) + ms);
+            String oldest = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date(System.currentTimeMillis() - 6 * 86400000L));
+            java.util.List<String> drop = new java.util.ArrayList<>();
+            for (Iterator<String> it = all.keys(); it.hasNext(); ) { String k = it.next(); if (k.compareTo(oldest) < 0) drop.add(k); }
+            for (String k : drop) all.remove(k);
+        } catch (Exception ignored) { }
+        prefs(c).edit().putString("history", all.toString()).apply();
+    }
+
+    /** {"yyyy-MM-dd": {package: minutes}} for the last seven days, counting the app in front up to now. */
+    static synchronized String history(Context c) {
+        count(c);
+        JSONObject all = read(c, "history"), out = new JSONObject();
+        try {
+            for (Iterator<String> it = all.keys(); it.hasNext(); ) {
+                String d = it.next(); JSONObject day = all.optJSONObject(d), m = new JSONObject();
+                if (day == null) continue;
+                for (Iterator<String> p = day.keys(); p.hasNext(); ) { String k = p.next(); long ms = day.optLong(k, 0); if (ms >= 60000L) m.put(k, ms / 60000L); }
+                out.put(d, m);
+            }
+        } catch (Exception ignored) { }
+        return out.toString();
     }
 }

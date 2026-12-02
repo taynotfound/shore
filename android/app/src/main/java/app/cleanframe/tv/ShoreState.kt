@@ -123,9 +123,12 @@ typealias PhoneLink = app.cleanframe.tv.Companion
 /** Parts of the day for By time of day: id, name, first hour. */
 val PARTS = listOf(Triple("morning", "Morning", 5), Triple("day", "Day", 11), Triple("evening", "Evening", 17), Triple("night", "Night", 21))
 
+data class Folder(val name: String, val apps: List<String>)
+
 class Shore(val ctx: Context, val bridge: DeviceBridge, val online: OnlineWallpapers?, val phone: PhoneLink?) {
     companion object {
-        const val KEY = "cleanframe.home.v1"; const val CAP = 9
+        const val KEY = "cleanframe.home.v1"; const val CAP = 9; const val FOLDER_CAP = 12
+        val FOLDER_ID = Regex("^folder-\\d{1,2}$")
         val SAFE_ID = Regex("^[A-Za-z0-9._:/$-]{1,200}$")
         fun pinHash(pin: String): String {
             var h = 0x811c9dc5.toInt()
@@ -141,6 +144,8 @@ class Shore(val ctx: Context, val bridge: DeviceBridge, val online: OnlineWallpa
     // ---------- Saved preferences (S.c) ----------
     var look by mutableStateOf(Axes.DEFAULTS)
     var home by mutableStateOf(Catalog.PRIMARY)
+    /** Folders on Home: "folder-N" sits in home like an app and holds up to twelve apps that are then not on Home themselves. */
+    var folders by mutableStateOf(mapOf<String, Folder>())
     var recent by mutableStateOf(listOf<String>())   // recently removed from Home
     var used by mutableStateOf(listOf<String>())     // recently opened
     var lastApp by mutableStateOf("")
@@ -222,14 +227,15 @@ class Shore(val ctx: Context, val bridge: DeviceBridge, val online: OnlineWallpa
         return if (gb <= 1.1) "potato" else if (gb <= 2.1 || cores <= 2) "balanced" else "full"
     }
 
-    fun app(id: String): AppEntry? = apps.firstOrNull { it.id == id } ?: inputs.firstOrNull { it.id == id }
+    fun app(id: String): AppEntry? = folders[id]?.let { AppEntry(id, "", it.name, folder = true) }
+        ?: apps.firstOrNull { it.id == id } ?: inputs.firstOrNull { it.id == id }
     fun wallOf(id: String = wall): Wall = walls.firstOrNull { it.id == id } ?: walls.firstOrNull() ?: Wall("misty", "Misty coast",
         "assets/wallpapers/misty.jpg", "assets/wallpapers/misty-thumb.jpg", "light", .2f, false, "", "")
     fun nameOf(a: AppEntry) = nameFor[a.id] ?: a.name
 
     /** Home as browsed: saved apps, then switched-on inputs when they go first. */
     val visibleHome: List<String> get() {
-        if (kids) return home.filter { it in kidsApps && app(it) != null }
+        if (kids) return home.flatMap { folders[it]?.apps ?: listOf(it) }.filter { it in kidsApps && app(it) != null } // folders open up in Kids mode
         val ins = inputs.filter { it.state == 0 && it.id !in hidein }.map { it.id }
         val apps = home.filter { app(it) != null }
         return (if (v("inputs") == "front" || v("layout") != "dock") ins + apps else apps) + recentApps
@@ -291,15 +297,23 @@ class Shore(val ctx: Context, val bridge: DeviceBridge, val online: OnlineWallpa
             if (!SAFE_ID.matches(id) || !SAFE_ID.matches(pkg) || name.isEmpty() || known.any { it.id == id }) continue
             known += AppEntry(id, pkg, name.take(160), r.optString("brand").takeIf { it in Catalog.BRAND_NAMES } ?: "")
         }
+        val fo = LinkedHashMap<String, Folder>()
+        s.optJSONObject("folders")?.let { o -> o.keys().forEach { k ->
+            val f = o.optJSONObject(k); val name = f?.optString("name")?.trim()?.take(30).orEmpty()
+            val list = strs(f?.optJSONArray("apps"), FOLDER_CAP).filter { id -> known.any { it.id == id } && fo.values.none { id in it.apps } }
+            if (FOLDER_ID.matches(k) && fo.size < CAP && name.isNotEmpty() && list.isNotEmpty()) fo[k] = Folder(name, list)
+        } }
         val h = mutableListOf<String>()
         for (raw in strs(s.optJSONArray("home") ?: s.optJSONArray("dock"))) {
             val id = Catalog.TIZEN[raw] ?: raw
             if (h.size >= CAP || id in h) continue
+            if (id in fo) { h += id; continue }
             if (known.none { it.id == id } && id.indexOf('.') > 0) known += AppEntry(id, id, id.substringAfterLast('.'), Catalog.brandOf(id))
             if (known.any { it.id == id }) h += id
         }
         apps = known
-        home = h.ifEmpty { Catalog.PRIMARY }
+        folders = fo.filterKeys { it in h }
+        home = h.filter { id -> folders.values.none { id in it.apps } }.ifEmpty { Catalog.PRIMARY }
         recent = strs(s.optJSONArray("recent")).filter { it !in home && known.any { a -> a.id == it } }.take(5)
         used = strs(s.optJSONArray("used")).take(8)
         lastApp = s.optString("lastApp").takeIf { it in home } ?: home.first()
@@ -328,12 +342,13 @@ class Shore(val ctx: Context, val bridge: DeviceBridge, val online: OnlineWallpa
         o.put("version", 2).put("look", lk).put("home", JSONArray(home)).put("dock", JSONArray(home)).put("wallpaper", wall)
             .put("theme", if (v("layout") == "list") "list" else "shore").put("recent", JSONArray(recent)).put("used", JSONArray(used))
             .put("lastApp", lastApp).put("mode", mode).put("source", source).put("fav", JSONArray(fav)).put("hide", JSONArray(hide))
+            .put("folders", JSONObject().also { o -> folders.forEach { (k, f) -> o.put(k, JSONObject().put("name", f.name).put("apps", JSONArray(f.apps))) } })
             .put("hidein", JSONArray(hidein)).put("iconFor", JSONObject(iconFor as Map<*, *>)).put("nameFor", JSONObject(nameFor as Map<*, *>)).put("wallFor", JSONObject(wallFor as Map<*, *>))
             .put("ipack", ipack).put("lock", JSONObject().put("pin", lock.pin).put("settings", lock.settings).put("apps", JSONArray(lock.apps))
                 .put("limits", JSONObject(lock.limits as Map<*, *>)))
         look.forEach { (k, v) -> o.put(k, v) }
         val recs = JSONArray()
-        (home + recent).distinct().mapNotNull { app(it) }.filter { it.id !in Catalog.PRIMARY && !it.input }
+        (home + recent + folders.values.flatMap { it.apps }).distinct().mapNotNull { app(it) }.filter { it.id !in Catalog.PRIMARY && !it.input && !it.folder }
             .forEach { recs.put(JSONObject().put("id", it.id).put("appId", it.pkg).put("name", it.name).put("brand", it.brand).put("icon", "")) }
         return o.put("appRecords", recs)
     }
@@ -374,17 +389,69 @@ class Shore(val ctx: Context, val bridge: DeviceBridge, val online: OnlineWallpa
     // ---------- Home membership (homeAdd/homeRemove/homeMove) ----------
     fun homeAdd(id: String, at: Int = -1): Boolean {
         if (id in home) return false
+        folderOf(id)?.let { takeOut(id); return id in home }
         if (home.size >= CAP) { error = "Home holds nine apps. Remove one first."; return false }
         val h = home.toMutableList(); h.add(if (at in 0..h.size) at else h.size, id)
         home = h; recent = recent - id; return save()
     }
     fun homeRemove(id: String): Boolean {
         if (home.size <= 1) { error = "Home needs one app"; return false }
+        if (id in folders) { home = home - id; folders = folders - id; if (lastApp == id) lastApp = home.first(); return save() } // its apps stay installed
         home = home - id; recent = (listOf(id) + (recent - id)).take(5)
         if (lastApp == id) lastApp = home.first()
         return save()
     }
-    fun homeMove(order: List<String>): Boolean { home = order; return save() }
+    fun homeMove(order: List<String>): Boolean {
+        // An app placed on Home leaves its folder; a folder taken off Home goes away.
+        folders = folders.filterKeys { it in order }.mapValues { (_, f) -> f.copy(apps = f.apps - order.toSet()) }.filterValues { it.apps.isNotEmpty() }
+        home = order.filter { !FOLDER_ID.matches(it) || it in folders }.ifEmpty { home }; return save()
+    }
+
+    // ---------- Folders ----------
+    fun folderOf(id: String) = folders.entries.firstOrNull { id in it.value.apps }?.key
+
+    /** Puts a Home app into a folder, or into a new one with this name in the app's place. */
+    fun moveToFolder(id: String, folder: String?, newName: String = ""): Boolean {
+        if (id in folders || app(id)?.input != false) return false
+        if (folder != null) {
+            val f = folders[folder] ?: return false
+            if (f.apps.size >= FOLDER_CAP) { error = "A folder holds twelve apps."; return false }
+            folders = folders + (folder to f.copy(apps = f.apps + id))
+            home = home - id
+        } else {
+            val fid = (1..99).map { "folder-$it" }.first { it !in folders }
+            folders = folders + (fid to Folder(newName.ifEmpty { "Folder" }, listOf(id)))
+            home = if (id in home) home.map { if (it == id) fid else it } else if (home.size < CAP) home + fid else { error = "Home holds nine apps. Remove one first."; folders = folders - fid; return false }
+        }
+        recent = recent - id; if (lastApp == id) lastApp = home.first()
+        return save()
+    }
+
+    /** Takes an app out of its folder, back onto Home after the folder when there is room. An empty folder goes away. */
+    fun takeOut(id: String): Boolean {
+        val fid = folderOf(id) ?: return false; val f = folders.getValue(fid)
+        val rest = f.apps - id
+        folders = if (rest.isEmpty()) folders - fid else folders + (fid to f.copy(apps = rest))
+        val at = home.indexOf(fid)
+        home = when {
+            rest.isEmpty() -> home.map { if (it == fid) id else it }
+            home.size < CAP -> home.toMutableList().also { it.add(at + 1, id) }
+            else -> { note = "Home is full, so it stays in All apps."; home }
+        }
+        return save()
+    }
+
+    fun renameFolder(fid: String, name: String) { folders[fid]?.let { folders = folders + (fid to it.copy(name = name)); save() } }
+
+    /** Ungroup: the apps go back onto Home in the folder's place, as many as fit. */
+    fun ungroup(fid: String) {
+        val f = folders[fid] ?: return; val at = home.indexOf(fid)
+        val room = CAP - (home.size - 1)
+        home = home.toMutableList().also { it.removeAt(at); it.addAll(at, f.apps.take(room)) }
+        folders = folders - fid
+        if (f.apps.size > room) note = "Home is full, so some apps stay in All apps."
+        save()
+    }
 
     // ---------- Catalogue ----------
     fun refreshApps() {
@@ -427,6 +494,7 @@ class Shore(val ctx: Context, val bridge: DeviceBridge, val online: OnlineWallpa
     /** Launches through the lock and Recently used, like launch() in main.js. */
     fun launch(id: String) {
         val a = app(id) ?: return
+        if (a.folder) { push(FolderScreen(id)); return }
         if (!Kids.allowed(this, id)) { error = T("Not in Kids mode"); return }
         if (id in lock.apps && lock.pin.isNotEmpty() && unlockedApp != id) { push(PinScreen(nameOf(a)) { unlockedApp = id; launch(id) }); return }
         unlockedApp = ""
@@ -565,7 +633,7 @@ class Shore(val ctx: Context, val bridge: DeviceBridge, val online: OnlineWallpa
         val model = JSONObject().put("version", 1).put("lang", T.lang).put("saver", stack.any { it is SaverScreen }).put("cap", CAP)
             .put("groups", groups)
             .put("home", JSONArray(home.mapNotNull { app(it) }.map { JSONObject().put("id", it.id).put("name", nameOf(it)) }))
-            .put("others", JSONArray(installed.filter { it.id !in home }.take(80).map { JSONObject().put("id", it.id).put("name", it.name) }))
+            .put("others", JSONArray(installed.filter { it.id !in home && folderOf(it.id) == null }.take(80).map { JSONObject().put("id", it.id).put("name", it.name) }))
             .put("backup", JSONObject().put("shore", "backup").put("format", 1).put("settings", serialise()))
             .put("inputs", JSONArray(inputs.map { JSONObject().put("id", it.id).put("name", nameOf(it)).put("cec", it.name) }))
             .put("labels", JSONObject().put("start", T("Start the screensaver now")).put("inputs", T("Inputs")).put("apps", T("Apps on Home"))

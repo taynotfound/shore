@@ -175,6 +175,7 @@ fun Modifier.fadeEdges(start: Boolean, end: Boolean, ramp: Dp, horizontal: Boole
  */
 @Composable
 fun AppMark(s: Shore, a: AppEntry, w: Dp, h: Dp, color: Color, modifier: Modifier = Modifier, glyph: Dp = h) {
+    if (a.folder) { Box(modifier) { FolderMark(s, a.id, w, h, color) }; return }
     val c = LocalContext.current
     val choice = s.iconFor[a.id] ?: ""
     val style = s.v("istyle")

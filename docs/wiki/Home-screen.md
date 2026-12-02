@@ -41,6 +41,15 @@ Console and Stage were inspired by the Switch-style theme of [axon-launcher](htt
 - Hold OK on *Settings* on Home to open the TV's own settings (behind the parental lock's PIN when it has one).
 - Hold OK on an app on Home for *Open*, *Move*, *Remove*, *Icon* or *App info*. A normal press still opens the app; Move and Remove go through *Apps on Home*, so they can be undone.
 
+## Folders
+
+Hold OK on an app on Home and choose *Folder* to put it in a folder: an existing one, or a new one named *Games*, *Kids*, *Music*, *Films and TV*, *Sports*, *News*, *Streaming*, *Favourites* or *Tools*. A folder takes one of Home's nine places and holds up to twelve apps; its tile shows four of them.
+
+- OK on a folder opens it. Hold OK on an app inside for *Take out of folder*; it goes back on Home after the folder when there is room.
+- Hold OK on a folder for *Open*, *Rename*, *Move* or *Ungroup*. Ungroup puts its apps back on Home in its place, as many as fit.
+- Removing a folder in *Apps on Home* keeps its apps installed; they stay in *All apps*.
+- In Kids mode, folders open up: the kids' apps from every folder show on Home.
+
 ## Continue watching
 
 In Dock, a row under the apps with what you were watching in apps that share it with Android (Twitch, Apple TV and others). In Shelf, each app's own items come first in its Top Shelf row. Allow it when Android asks.

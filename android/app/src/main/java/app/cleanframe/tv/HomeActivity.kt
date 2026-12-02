@@ -76,6 +76,13 @@ class HomeActivity : ComponentActivity() {
             override fun set(axis: String, value: String) = runOnUiThread { shore.companionSet(axis, value) }
             override fun restore(json: String) = runOnUiThread { shore.restore(json) }
             override fun theme(json: String) = runOnUiThread { Community.fromPhone(shore, json) }
+            // The phone waits for the answer, so it can say when no app on the TV opens the link.
+            override fun open(url: String): String {
+                val done = java.util.concurrent.CountDownLatch(1); var result = "none"
+                runOnUiThread { result = runCatching { Links.open(shore, url) }.getOrDefault("none"); done.countDown() }
+                done.await(4, java.util.concurrent.TimeUnit.SECONDS)
+                return result
+            }
             override fun type(text: String, enter: Boolean) = runOnUiThread {
                 val top = shore.top as? SearchScreen ?: SearchScreen().also { shore.push(it) }
                 top.type(text, enter, shore)

@@ -56,6 +56,8 @@ public final class Companion {
         void theme(String json);
         /** Text from the phone keyboard while Shore is in front: it goes to Shore's Search. */
         void type(String text, boolean enter);
+        /** A web link sent from the phone, opened in the app it belongs to: "ok", "none", "kids" or "pin". */
+        String open(String url);
     }
 
     static final int MAX_FILES = 30, MAX_BYTES = 60 * 1024 * 1024;
@@ -108,6 +110,22 @@ public final class Companion {
     /** RSS or Atom feed typed on the phone for the headlines; empty means Google News for the TV's language. */
     String feed() { return prefs.getString("feed", ""); }
     String calendar() { return prefs.getString("calendar", ""); }
+    /** Countdowns set on the phone: [{name, date "yyyy-MM-dd", yearly}], at most eight. */
+    String countdowns() { return prefs.getString("countdowns", "[]"); }
+
+    /** Keeps only well-formed countdowns: a name up to 40 characters, a real date, and whether it comes back each year. */
+    static JSONArray cleanCountdowns(String json) {
+        JSONArray in, out = new JSONArray();
+        try { in = new JSONArray(json); } catch (Exception e) { return out; }
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT); f.setLenient(false);
+        for (int i = 0; i < in.length() && out.length() < 8; i++) {
+            JSONObject o = in.optJSONObject(i); if (o == null) continue;
+            String name = o.optString("name").replaceAll("\\s+", " ").trim(), date = o.optString("date");
+            if (name.isEmpty() || name.length() > 40 || !date.matches("\\d{4}-\\d{2}-\\d{2}")) continue;
+            try { f.parse(date); out.put(new JSONObject().put("name", name).put("date", date).put("yearly", o.optBoolean("yearly"))); } catch (Exception ignored) { }
+        }
+        return out;
+    }
 
     /** Starts the server when switched on; called when Shore opens. */
     synchronized void resume() { if (enabled() && (server == null || server.isClosed())) try { open(); } catch (IOException ignored) { } }
@@ -319,6 +337,24 @@ public final class Companion {
                 send(out, 200, "application/json", apiInfo());
                 return;
             }
+            if (method.equals("POST") && api.equals("open")) {
+                String link = param(query, "url").trim();
+                if (!link.matches("(?i)https?://\\S{4,2000}")) { send(out, 400, "application/json", "{\"error\":\"url\"}"); return; }
+                Commands c = commands;
+                if (c == null || state.isEmpty()) { send(out, 503, "application/json", "{\"offline\":true}"); return; }
+                String result = c.open(link);
+                send(out, 200, "application/json", "{\"result\":\"" + (result == null ? "none" : result.replaceAll("[^a-z]", "")) + "\"}");
+                return;
+            }
+            if (method.equals("POST") && api.equals("countdowns")) {
+                if (length < 0 || length > 8192) { send(out, 413, "application/json", "{\"error\":\"size\"}"); return; }
+                byte[] body = new byte[(int) length];
+                for (int got = 0, n; got < body.length; got += n) if ((n = in.read(body, got, body.length - got)) < 0) throw new IOException("Body cut short");
+                prefs.edit().putString("countdowns", cleanCountdowns(new String(body, StandardCharsets.UTF_8)).toString()).apply();
+                notifyChanged();
+                send(out, 200, "application/json", apiInfo());
+                return;
+            }
             if (method.equals("POST") && api.equals("place")) {
                 String place = param(query, "name").trim();
                 if (place.length() > 80) place = place.substring(0, 80);
@@ -404,7 +440,7 @@ public final class Companion {
         JSONArray photos = new JSONArray();
         File[] all = files();
         for (int i = all.length - 1; i >= 0; i--) photos.put(all[i].getName());
-        return new JSONObject().put("name", "Shore").put("install", PAIR_URL).put("count", all.length).put("max", MAX_FILES).put("place", place()).put("feed", feed()).put("calendar", calendar()).put("photos", photos)
+        return new JSONObject().put("name", "Shore").put("install", PAIR_URL).put("count", all.length).put("max", MAX_FILES).put("place", place()).put("feed", feed()).put("calendar", calendar()).put("countdowns", cleanCountdowns(countdowns())).put("photos", photos)
                 .put("keyboard", PhoneKeyboardService.on()).put("front", Shell.front).put("ha", HomeAssistant.get(context).summary()).put("adblock", AdBlock.get(context).summary()).toString();
     }
 
