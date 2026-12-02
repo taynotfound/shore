@@ -33,3 +33,4 @@ PP*.woff2
 /android/build/
 /android/local.properties
 *.apk
+android/.kotlin/
