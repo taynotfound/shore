@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Home: the clock, the top-right (Dock) or bottom-right (List) controls, and the apps. Focus alone never launches. */
 class HomeScreen : Screen() {
@@ -243,6 +244,10 @@ private fun Caption(s: Shore, list: Boolean) {
                 if (ampm.isNotEmpty()) Txt(ampm, size * .42f, ink.ink.copy(alpha = .78f), 500, s.homeFamily(), modifier = Modifier.padding(start = (size * .2f).dp, bottom = (size * .42f).dp), translate = false)
             }
             lines.forEach { Txt(it, 30f, if (s.photo) Color(0xE0FFFFFF) else ink.mute, 500, s.homeFamily(), -.2f, 40f, Modifier.widthIn(max = 1040.dp), shadow = s.photo, translate = false) }
+            // .cap-news: one headline, the source first, at most two lines.
+            if (s.on("cnews") && Info.news.isNotEmpty()) Txt(Info.news, 26f, (if (s.photo) Color.White else ink.ink).copy(alpha = if (Info.night(s)) .7f else .84f), 500,
+                s.homeFamily(), 0f, 34f, Modifier.padding(top = 6.dp).widthIn(max = (if (list) 760 else if (center) 900 else 820).dp), shadow = s.photo, maxLines = 2, translate = false,
+                align = if (list) androidx.compose.ui.text.style.TextAlign.End else if (center) androidx.compose.ui.text.style.TextAlign.Center else null)
         }
     }
     when {
@@ -430,7 +435,7 @@ private fun Dock(s: Shore, h: HomeScreen, preview: Boolean) {
     val dh = m.th + 32; val top = animated(if (s.shelfLifted && !preview) 400f else 908f - dh, s)
     // As in the web: as wide as the tiles, centred, at most 1728 (96 to 1824); overflow scrolls under a fade.
     val dw = (apps.size * m.pitch - (m.pitch - m.tw) + 32f).coerceIn(m.tw + 32f, 1728f); val left = (1920f - dw) / 2
-    val inner = dw - 32f; val visible = (inner / m.pitch).toInt().coerceAtLeast(1)
+    val inner = dw - 32f; val visible = ((inner + m.pitch - m.tw) / m.pitch).toInt().coerceAtLeast(1)
     val sel = if (h.zone == "apps" || h.zone == "recs" || preview) h.i.coerceIn(0, (apps.size - 1).coerceAtLeast(0)) else h.i
     val first = (sel - visible + 2).coerceIn(0, (apps.size - visible).coerceAtLeast(0))
     val off = animated(first * m.pitch, s)
@@ -440,7 +445,7 @@ private fun Dock(s: Shore, h: HomeScreen, preview: Boolean) {
         else -> Color(if (w.light) 0x45080E12 else 0x29080E12) }
     Box(Modifier.at(left, top).size(dw.dp, dh.dp).glass(layer, 48.dp, veil)) {
         Box(Modifier.at(16f, 0f).size(inner.dp, dh.dp).clip(RoundedCornerShape(0.dp))
-            .fadeEdges(first > 0, first + visible < apps.size, 160.dp, true, 0f)) {
+            .fadeEdges(first > 0, first + visible < apps.size, 132.dp, true, .2f)) {
             apps.forEachIndexed { n, id ->
                 val a = s.app(id) ?: return@forEachIndexed
                 val focus = !preview && h.zone == "apps" && n == sel
@@ -455,8 +460,8 @@ private fun Dock(s: Shore, h: HomeScreen, preview: Boolean) {
     }
     // Icons only: the focused app's name once, under its tile.
     if (s.v("apps") == "icons" && h.zone == "apps" && !preview) apps.getOrNull(sel)?.let { id ->
-        Box(Modifier.at(left + 16f + sel * m.pitch - off - 56f, 920f).width((m.tw + 112).dp), contentAlignment = Alignment.Center) {
-            Txt(s.app(id)?.let { s.nameOf(it) } ?: "", 28f, ink.ink, 500, s.homeFamily(), shadow = s.photo, translate = false)
+        Box(Modifier.at(left + 16f + sel * m.pitch - off - 232f, 932f).width((m.tw + 464).dp), contentAlignment = Alignment.Center) {
+            Txt(s.app(id)?.let { s.nameOf(it) } ?: "", 36f, ink.ink, s.textWeight(Fonts.role(s.v("font"), 1).weight), s.homeFamily(), -.6f, 44f, shadow = s.photo, translate = false)
         }
     }
     if (apps.isEmpty()) Box(Modifier.at(left, top).size(dw.dp, dh.dp), contentAlignment = Alignment.Center) { Txt("Home needs one app", 36f, ink.ink, 500) }
@@ -528,23 +533,54 @@ private fun Hero(s: Shore, h: HomeScreen, bottom: Float = 380f) {
 @Composable
 private fun Tile(s: Shore, a: AppEntry, m: DockMode, focus: Boolean, f: Float) {
     val c = LocalContext.current; val ink = s.ink
-    val labelSize = when (s.v("tsize")) { "small" -> 26f; "large" -> 34f; else -> 30f }
-    val iconScale = when (s.v("isize")) { "small" -> .85f; "large" -> 1.2f; else -> 1f }
     val name = s.nameOf(a)
-    Column(Modifier.fillMaxSize().alpha(.84f + .16f * f).graphicsLayer { translationY = -3f * f * density; scaleX = 1 + .04f * f; scaleY = 1 + .04f * f },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        if (s.shelf) {
+    if (s.shelf) {
+        Column(Modifier.fillMaxSize().alpha(.84f + .16f * f).graphicsLayer { translationY = -3f * f * density; scaleX = 1 + .04f * f; scaleY = 1 + .04f * f },
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             val banner = rememberBitmap("banner:${a.pkg}") { if (a.pkg.isNotEmpty()) Bitmaps.appIcon(c, "${a.pkg}.png", banner = true) else null }
             Box(Modifier.size(256.dp, 144.dp).clip(RoundedCornerShape(20.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
                 if (banner != null) Image(banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else AppMark(s, a, 112.dp, 56.dp, ink.ink)
             }
             Box(Modifier.height(14.dp))
-            Txt(name, labelSize, ink.ink, Fonts.role(s.v("font"), 1).weight, s.homeFamily(), -.3f, shadow = s.photo, translate = false)
-        } else {
-            if (s.v("apps") != "text") AppMark(s, a, (112 * iconScale).dp, ((if (s.v("apps") == "icons") 64 else 56) * iconScale).dp, ink.ink)
-            if (s.v("apps") == "both") Box(Modifier.height(18.dp))
-            if (s.v("apps") != "icons") Txt(name, labelSize, ink.ink, Fonts.role(s.v("font"), 1).weight, s.homeFamily(), -.3f, shadow = s.photo, translate = false)
+            Txt(name, when (s.v("tsize")) { "small" -> 26f; "large" -> 34f; else -> 30f }, ink.ink, s.textWeight(Fonts.role(s.v("font"), 1).weight), s.homeFamily(), -.3f, shadow = s.photo, translate = false)
+        }
+        return
+    }
+    // The web tile (style.css .tile .mark / .tile .label): fixed positions, not a centred column.
+    val mode = s.v("apps")
+    val markScale = when (s.v("isize")) { "small" -> .82f; "large" -> 1.22f; else -> 1f }
+    val labelScale = when (s.v("tsize")) { "small" -> .86f; "large" -> 1.14f; else -> 1f }
+    val rest = .84f + .16f * f
+    Box(Modifier.fillMaxSize()) {
+        if (mode != "text") {
+            val icons = mode == "icons"
+            val mw = if (icons) 136f else 120f; val mh = if (icons) 88f else 72f; val glyph = if (icons) 72f else 58f
+            Box(Modifier.at((m.tw - mw) / 2, if (icons) 28f else 34f).alpha(rest).graphicsLayer {
+                val k = markScale * (1 + .04f * f); scaleX = k; scaleY = k; translationY = -3f * f * density
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f)
+            }) { AppMark(s, a, mw.dp, mh.dp, ink.ink, glyph = glyph.dp) }
+        }
+        if (mode != "icons") {
+            val text = mode == "text"
+            val base = if (text) 600 else Fonts.role(s.v("font"), 1).weight
+            val weight = s.textWeight(base)
+            val family = s.homeFamily()
+            // dockLabelSize in main.js: one step smaller when the name is wider than the tile.
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val size = androidx.compose.runtime.remember(name, weight, family, text) {
+                val full = if (text) 40f else 36f; val limit = if (text) 264f else 280f
+                val w = measurer.measure(name, androidx.compose.ui.text.TextStyle(fontSize = full.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(weight),
+                    fontFamily = family, letterSpacing = (-.8f).sp), maxLines = 1, softWrap = false).size.width
+                if (w > limit) (if (text) 34f else 32f) else full
+            }
+            val pad = if (text) 12f else 4f
+            Box(Modifier.at(pad, if (text) 28f else 128f).width((m.tw - 2 * pad).dp).alpha(rest).graphicsLayer {
+                scaleX = labelScale; scaleY = labelScale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+            }, contentAlignment = Alignment.TopCenter) {
+                Txt(name, size, ink.ink, weight, family, -.8f, if (text) 48f else 44f, shadow = s.photo, translate = false,
+                    align = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }
@@ -589,7 +625,7 @@ private fun ListApps(s: Shore, h: HomeScreen, preview: Boolean) {
                     .graphicsLayer { if (!glass) { val k = 1 + .05f * f; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.03f, .5f) } }
                     .padding(start = 28.dp, end = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (s.v("apps") != "text") { AppMark(s, a, 72.dp, 56.dp, ink.ink); Box(Modifier.width(28.dp)) }
-                    Txt(s.nameOf(a), size, ink.ink, Fonts.role(s.v("font"), 0).weight, s.homeFamily(), -1.8f, size * 1.18f, Modifier.widthIn(max = 992.dp), shadow = s.photo, translate = false)
+                    Txt(s.nameOf(a), size, ink.ink, s.textWeight(Fonts.role(s.v("font"), 0).weight), s.homeFamily(), -1.8f, size * 1.18f, Modifier.widthIn(max = 992.dp), shadow = s.photo, translate = false)
                 }
             }
         }

@@ -203,6 +203,8 @@ class Shore(val ctx: Context, val bridge: DeviceBridge, val online: OnlineWallpa
     fun v(axis: String) = look[axis] ?: Axes.DEFAULTS[axis] ?: ""
     /** The chosen face applies to Home's names, clock and controls; Settings and panels keep Manrope. */
     fun homeFamily() = Fonts.family(ctx, v("font"))
+    /** Text weight (tweight): .tw-light / .tw-regular / .tw-bold in style.css override the face's own weight. */
+    fun textWeight(base: Int) = when (v("tweight")) { "light" -> 300; "regular" -> 400; "bold" -> 700; else -> base }
     fun on(axis: String) = v(axis) == "on"
     val shelf get() = v("layout") == "dock" && v("lstyle") == "shelf" || v("layout") == "stage"
     val photo get() = v("bg") == "photo"

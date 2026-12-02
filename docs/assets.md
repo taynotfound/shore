@@ -38,3 +38,7 @@ The retained generator covers all fifteen filenames and writes `.local/materials
 For another photo, add its source/credit to `SOURCES.json`, prepare its background and thumbnail, add the gallery entry in `catalog.js`, generate the four registered materials and panel backdrop, then measure and review its foreground metadata. Keep the crop identical across all assets. Run source and browser checks before packaging.
 
 Source pages and licence observations are recorded in [asset sources](asset-sources.md).
+
+## Native Manrope weights
+
+The native interface draws Manrope from static files in `android/app/src/main/assets-android/fonts/manrope/` (200 to 800), cut from the variable `Manrope.ttf` beside them; it does not set the variable font's weight axis at runtime, which drew every weight as ExtraLight on TVs. After replacing `Manrope.ttf`, run `python3 scripts/build-native-fonts.py` (needs `fonttools`) and copy the printed hashes into `scripts/check-public.py`.

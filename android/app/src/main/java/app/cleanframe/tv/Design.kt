@@ -56,7 +56,7 @@ class Ink(val light: Boolean) {
     companion object { val Dark = Ink(false); val Light = Ink(true) }
 }
 
-/** Variable TTFs: Manrope from assets-android, the optional faces from app/assets/fonts. */
+/** Manrope from assets-android (static weights, the variable file as fallback); the optional faces are variable TTFs from app/assets/fonts. */
 object Fonts {
     private val files = mapOf(
         "manrope" to "fonts/Manrope.ttf", "geist" to "assets/fonts/geist/Geist-Variable.ttf",
@@ -75,6 +75,11 @@ object Fonts {
 
     fun family(c: Context, id: String): FontFamily = cache.getOrPut(id) {
         val path = files[id] ?: files.getValue("manrope")
+        // Manrope: one static file per weight (scripts/build-native-fonts.py). Variable-font weights did not reach the
+        // screen on TVs (every weight drew as the file's default ExtraLight), so the default face never depends on them.
+        if (id == "manrope") try {
+            return@getOrPut FontFamily((200..800 step 100).map { w -> Font("fonts/manrope/Manrope-$w.ttf", c.assets, FontWeight(w)) })
+        } catch (e: Exception) { }
         try {
             FontFamily((200..800 step 100).map { w ->
                 Font(path, c.assets, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))

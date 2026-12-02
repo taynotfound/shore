@@ -174,7 +174,7 @@ fun Modifier.fadeEdges(start: Boolean, end: Boolean, ramp: Dp, horizontal: Boole
  * through AppIconHandler; initials when neither loads. Inputs use the HDMI mark.
  */
 @Composable
-fun AppMark(s: Shore, a: AppEntry, w: Dp, h: Dp, color: Color, modifier: Modifier = Modifier) {
+fun AppMark(s: Shore, a: AppEntry, w: Dp, h: Dp, color: Color, modifier: Modifier = Modifier, glyph: Dp = h) {
     val c = LocalContext.current
     val choice = s.iconFor[a.id] ?: ""
     val style = s.v("istyle")
@@ -188,7 +188,7 @@ fun AppMark(s: Shore, a: AppEntry, w: Dp, h: Dp, color: Color, modifier: Modifie
     }
     Box(modifier.size(w, h), contentAlignment = Alignment.Center) {
         if (mark.isNotEmpty()) {
-            AsyncImage(ImageRequest.Builder(c).data(Catalog.markAsset(mark)).build(), null, Modifier.size(w, h),
+            AsyncImage(ImageRequest.Builder(c).data(Catalog.markAsset(mark)).build(), null, Modifier.size(w, minOf(h, glyph)),
                 contentScale = ContentScale.Fit, colorFilter = ColorFilter.tint(color))
         } else {
             val pkg = a.pkg.ifEmpty { a.id }

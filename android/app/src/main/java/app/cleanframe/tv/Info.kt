@@ -79,7 +79,6 @@ object Info {
             out += listOf(t, a).filter { it.isNotEmpty() }.joinToString(" · ")
         }
         if (s.on("ccal") && calendar.isNotEmpty()) out += calendar
-        if (s.on("cnews") && news.isNotEmpty()) out += news
         return out
     }
 
@@ -107,8 +106,11 @@ object Info {
             slowAt = now
             if (s.on("aha")) haJ = runCatching { JSONObject(HomeAssistant.get(c).info()) }.getOrNull()
             if (s.on("ccal")) cal = runCatching { nextEvent(s) }.getOrNull()
-            if (s.on("cnews")) head = runCatching { headline(s) }.getOrNull()
+            if (s.on("cnews")) runCatching { News.get(c).refresh(newsFeed(s), false) }
         }
+        // One headline at a time, the next every 20 seconds (NEWS_EVERY); the cache is a cheap read.
+        if (s.on("cnews")) head = runCatching { headlines(s).let { l -> if (l.isEmpty()) "" else l[((now / 20_000) % l.size).toInt()] } }.getOrNull()
+        else head = ""
         val wn = if (s.on("cwatch") && s.v("layout") != "list" && now - watchAt > 15_000) { watchAt = now; runCatching { watchList(s) }.getOrNull() } else null
         val place = s.phone?.place().orEmpty()
         if (s.on("cweather") && (now - weatherAt > 30 * 60_000 || place != weatherPlace)) {
@@ -142,10 +144,49 @@ object Info {
         return listOf(at, o.optString("title")).filter { it.isNotEmpty() }.joinToString("  ")
     }
 
-    private fun headline(s: Shore): String {
-        val n = News.get(s.ctx)
-        n.refresh(s.v("nsrc"), false)
-        return JSONObject(n.info()).optJSONArray("items")?.optJSONObject(0)?.optString("title").orEmpty()
+    /** NEWS_OUTLETS in main.js: id to (short name, feed). Google News and the phone's own feed are not listed. */
+    private val OUTLETS = mapOf(
+        "bbc" to ("BBC News" to "https://feeds.bbci.co.uk/news/rss.xml"),
+        "guardian" to ("The Guardian" to "https://www.theguardian.com/world/rss"),
+        "npr" to ("NPR" to "https://feeds.npr.org/1001/rss.xml"),
+        "aljazeera" to ("Al Jazeera" to "https://www.aljazeera.com/xml/rss/all.xml"),
+        "tagesschau" to ("tagesschau" to "https://www.tagesschau.de/index~rss2.xml"),
+        "spiegel" to ("DER SPIEGEL" to "https://www.spiegel.de/schlagzeilen/index.rss"),
+        "zeit" to ("ZEIT ONLINE" to "https://newsfeed.zeit.de/index"),
+        "dw" to ("DW" to "https://rss.dw.com/rdf/rss-de-all"),
+        "lemonde" to ("Le Monde" to "https://www.lemonde.fr/rss/une.xml"),
+        "franceinfo" to ("franceinfo" to "https://www.francetvinfo.fr/titres.rss"),
+        "france24" to ("France 24" to "https://www.france24.com/fr/rss"),
+        "elpais" to ("El País" to "https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada"),
+        "elmundo" to ("El Mundo" to "https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml"),
+        "bbcmundo" to ("BBC Mundo" to "https://feeds.bbci.co.uk/mundo/rss.xml"),
+        "nos" to ("NOS" to "https://feeds.nos.nl/nosnieuwsalgemeen"),
+        "nunl" to ("NU.nl" to "https://www.nu.nl/rss/Algemeen"),
+        "tvn24" to ("TVN24" to "https://tvn24.pl/najnowsze.xml"),
+        "rmf24" to ("RMF24" to "https://www.rmf24.pl/feed"),
+        "pravda" to ("Українська правда" to "https://www.pravda.com.ua/rss/"),
+        "bbcua" to ("BBC Україна" to "https://feeds.bbci.co.uk/ukrainian/rss.xml"),
+        "ansa" to ("ANSA" to "https://www.ansa.it/sito/ansait_rss.xml"),
+        "repubblica" to ("la Repubblica" to "https://www.repubblica.it/rss/homepage/rss2.0.xml"),
+        "bbctr" to ("BBC News Türkçe" to "https://feeds.bbci.co.uk/turkce/rss.xml"),
+        "dwtr" to ("DW Türkçe" to "https://rss.dw.com/rdf/rss-tur-all"))
+
+    /** The feed News.java fetches, as newsFeed() in main.js: empty means Google News for the TV's language. */
+    private fun newsFeed(s: Shore): String = OUTLETS[s.v("nsrc")]?.second ?: if (s.v("nsrc") == "phone") s.phone?.feed().orEmpty() else ""
+
+    /** The cached headlines as "Source · Title", as addons/news.js: nothing from a previous source, nothing older than 36 hours. */
+    private fun headlines(s: Shore): List<String> {
+        val o = JSONObject(News.get(s.ctx).info())
+        if (o.optString("feed") != newsFeed(s)) return emptyList()
+        val a = o.optJSONArray("items") ?: return emptyList()
+        val outlet = OUTLETS[s.v("nsrc")]?.first; val now = System.currentTimeMillis()
+        return (0 until a.length()).mapNotNull { n ->
+            val it = a.optJSONObject(n) ?: return@mapNotNull null
+            val t = it.optString("t"); val d = it.optLong("d")
+            if (t.isEmpty() || d > 0 && now - d > 36 * 3600_000L) return@mapNotNull null
+            val src = outlet ?: it.optString("s").split(Regex(" [-|–:] ")).first()
+            if (src.isEmpty()) t else "$src  ·  $t"
+        }
     }
 
     private fun get(url: String): JSONObject? {
