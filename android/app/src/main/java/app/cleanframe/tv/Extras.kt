@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +45,7 @@ import org.json.JSONObject
 class SaverScreen : Screen() {
     override val sheet = false
     var n by mutableIntStateOf(0)
+    var step by mutableIntStateOf(0)   // photos shown; the clock moves on every fourth (SAVER_MOVE_EVERY)
 
     fun pool(s: Shore): List<Wall> {
         val all = s.walls.filter { it.id !in s.hide && !it.video }
@@ -55,7 +57,7 @@ class SaverScreen : Screen() {
 
     @Composable override fun Draw(s: Shore) {
         val p = pool(s); val secs = (s.v("svtime").toIntOrNull() ?: 30).toLong()
-        LaunchedEffect(p.size) { while (true) { delay(secs * 1000); n = (n + 1) % p.size } }
+        LaunchedEffect(p.size) { while (true) { delay(secs * 1000); n = (n + 1) % p.size; step++ } }
         val w = p[n % p.size]
         val drift = s.v("svmotion") == "drift" && !s.calm
         val t = if (drift) rememberInfiniteTransition(label = "drift").animateFloat(0f, 1f, infiniteRepeatable(tween((secs * 1000).toInt(), easing = LinearEasing), RepeatMode.Reverse), label = "d").value else 0f
@@ -66,16 +68,49 @@ class SaverScreen : Screen() {
                 }
             }
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.6f to Color.Transparent, 1f to Color(0x80000000))))
-            if (s.on("svclock")) {
-                val (time, ampm) = clockText(s)
-                val moving = s.v("svpos") == "move"
-                val slot = ((s.minute / 60000) % 4).toInt()
-                val x = if (moving) listOf(140f, 1100f, 140f, 1100f)[slot] else 140f
-                val y = if (moving) listOf(720f, 720f, 120f, 120f)[slot] else 760f
-                Column(Modifier.at(x, y)) {
-                    Txt(time + if (ampm.isEmpty()) "" else " $ampm", 120f, Color.White, 300, s.homeFamily(), -3f, 140f, shadow = true, translate = false)
-                    if (s.on("svdate")) Info.lines(s).firstOrNull()?.let { Txt(it, 32f, Color(0xE0FFFFFF), 500, shadow = true, translate = false) }
-                    if (s.on("svmusic") && Info.playing(s)) Txt(Info.playing.optString("title") + " · " + Info.playing.optString("artist"), 28f, Color(0xC0FFFFFF), 500, shadow = true, translate = false)
+            // As .sv-info in style.css: a corner (bottom left, bottom right, top right, top left), the clock at 168 px,
+            // the date with the weather icon, what's playing with its cover, and the headline.
+            val corner = if (s.v("svpos") == "move") (step / 4) % 4 else 0
+            val right = corner == 1 || corner == 2; val top = corner >= 2
+            Box(Modifier.fillMaxSize().padding(start = 120.dp, end = 120.dp, top = 96.dp, bottom = 104.dp),
+                contentAlignment = when (corner) { 1 -> Alignment.BottomEnd; 2 -> Alignment.TopEnd; 3 -> Alignment.TopStart; else -> Alignment.BottomStart }) {
+                androidx.compose.animation.Crossfade(targetState = corner, animationSpec = tween(900), label = "corner") { _ ->
+                Column(Modifier.widthIn(max = 1100.dp), horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
+                    val align = if (right) androidx.compose.ui.text.style.TextAlign.End else null
+                    if (s.on("svclock")) {
+                        val (time, ampm) = clockText(s)
+                        Txt(time + if (ampm.isEmpty()) "" else " $ampm", 168f, Color.White, 300, s.homeFamily(), -4f, 176f, shadow = true, translate = false)
+                    }
+                    if (s.on("svdate")) {
+                        val d = Info.dateText(); val w = if (s.on("cweather")) Info.weatherText(s).orEmpty() else ""
+                        val icon = if (w.isNotEmpty() && s.on("wicon")) Info.weatherIcon() else ""
+                        Row(Modifier.graphicsLayer { alpha = .88f }, verticalAlignment = Alignment.CenterVertically) {
+                            Txt(d + if (w.isNotEmpty()) "  ·  " else "", 36f, Color.White, 500, s.homeFamily(), 0f, 48f, shadow = true, translate = false)
+                            if (icon.isNotEmpty()) Icon("w-$icon", Color.White, 41.dp, 1.7f, Modifier.padding(end = 11.dp))
+                            if (w.isNotEmpty()) Txt(w, 36f, Color.White, 500, s.homeFamily(), 0f, 48f, shadow = true, translate = false)
+                        }
+                    }
+                    if (s.on("cplaying") && s.on("svmusic") && Info.playing(s)) {
+                        val p = Info.playing; val art = p.optString("art").removePrefix("/nowplaying/")
+                        val cover = rememberBitmap("np:$art") { if (art.isEmpty()) null else Bitmaps.nowPlaying(s.ctx, art) }
+                        val artist = p.optString("artist"); val app = p.optString("app")
+                        Row(Modifier.padding(top = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                            val coverBox: @Composable () -> Unit = { cover?.let { Image(it, null, Modifier.size(168.dp).clip(RoundedCornerShape(20.dp)), contentScale = ContentScale.Crop) } }
+                            if (!right) coverBox()
+                            Column(horizontalAlignment = if (right) Alignment.End else Alignment.Start) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (s.on("cwave")) LevelMeter(Color.White, !s.potato, Modifier.padding(end = 16.dp), 36f, 28f, 5f)
+                                    Txt(p.optString("title"), 44f, Color.White, 600, s.homeFamily(), -.6f, 54f, Modifier.widthIn(max = 880.dp), shadow = true, translate = false)
+                                }
+                                if (artist.isNotEmpty() || app.isNotEmpty()) Txt(artist + (if (artist.isNotEmpty() && app.isNotEmpty()) " — " else "") + app, 30f, Color.White.copy(alpha = .82f), 500,
+                                    s.homeFamily(), 0f, 40f, Modifier.widthIn(max = 880.dp), shadow = true, translate = false)
+                            }
+                            if (right) coverBox()
+                        }
+                    }
+                    if (s.on("svdate") && s.on("cnews") && Info.news.isNotEmpty())
+                        Txt(Info.news, 28f, Color.White.copy(alpha = .82f), 500, s.homeFamily(), 0f, 38f, Modifier.padding(top = 10.dp).widthIn(max = 900.dp), shadow = true, maxLines = 2, translate = false, align = align)
+                }
                 }
             }
             if (s.on("svphoto")) Box(Modifier.fillMaxSize().padding(end = 80.dp, bottom = 64.dp), contentAlignment = Alignment.BottomEnd) {

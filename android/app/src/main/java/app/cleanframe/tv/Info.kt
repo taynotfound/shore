@@ -50,6 +50,9 @@ object Info {
     private var slowAt = 0L
 
     fun playing(s: Shore) = playing.optBoolean("playing")
+    /** Paused anywhere: the Music button stays for ten minutes so it can be resumed (musicPaused in main.js). */
+    var pausedUntil by mutableStateOf(0L)
+    fun musicAvailable(s: Shore) = playing(s) || playing.optBoolean("access") && pausedUntil > maxOf(s.minute, System.currentTimeMillis())
     fun haConnected(s: Shore) = ha.optString("status") == "ok" || (ha.optJSONObject("states")?.length() ?: 0) > 0
 
     /** Night: always, or between the chosen hours (nhours "22-6"). */
@@ -66,20 +69,41 @@ object Info {
         }
     }
 
-    fun lines(s: Shore): List<String> {
-        s.minute
-        val out = mutableListOf<String>()
-        val first = mutableListOf<String>()
-        if (s.on("cdate")) first += dateText()
-        if (s.on("cweather")) weatherText(s)?.let { first += it }
-        Ha.inside(s).takeIf { it.isNotEmpty() }?.let { first += it }
-        if (first.isNotEmpty()) out += first.joinToString("  ·  ")
+    /**
+     * The lines after the first, as clockExtras() in main.js, each with its icon: what's playing (the level meter, and
+     * the app after a dash), the sleep timer, today's ad blocking, and the next calendar event.
+     */
+    fun extras(s: Shore): List<Pair<String, String>> {
+        s.minute; s.tick
+        val out = mutableListOf<Pair<String, String>>()
         if (s.on("cplaying") && playing(s)) {
-            val t = playing.optString("title"); val a = playing.optString("artist")
-            out += listOf(t, a).filter { it.isNotEmpty() }.joinToString(" · ")
+            val t = playing.optString("title"); val a = playing.optString("artist"); val app = playing.optString("app")
+            out += (if (s.on("cwave")) "wave" else "") to (t + (if (a.isNotEmpty()) " · $a" else "") + (if (app.isNotEmpty()) " — $app" else ""))
         }
-        if (s.on("ccal") && calendar.isNotEmpty()) out += calendar
+        val sleep = Sleep.at(s.ctx)
+        if (sleep > System.currentTimeMillis()) {
+            val m = ((sleep - System.currentTimeMillis() + 59_999) / 60_000).toInt().coerceAtLeast(1)
+            out += "w-moon" to T(if (m >= 60) "Sleep in ${m / 60} hr ${m % 60} min" else "Sleep in $m min")
+        }
+        adLine(s).takeIf { it.isNotEmpty() }?.let { out += "shield" to T(it) }
+        if (s.on("ccal") && calendar.isNotEmpty()) out += "calendar" to calendar
         return out
+    }
+
+    /** "12.4% blocked today" or "Blocking paused · 4 min" (adLine() in addons/adblock-ui.js); "" until the server answers. */
+    fun adLine(s: Shore): String {
+        if (!s.on("aad")) return ""
+        val m = runCatching { JSONObject(AdBlock.get(s.ctx).info()) }.getOrNull() ?: return ""
+        if (!m.optBoolean("configured") || m.optString("status") != "ok") return ""
+        if (!m.optBoolean("blocking", true)) {
+            val until = m.optLong("until")
+            val left = if (until > 0) ((until - System.currentTimeMillis() + 59_999) / 60_000).coerceAtLeast(1) else 0
+            return if (left > 0) "Blocking paused · $left min" else "Blocking off"
+        }
+        val total = m.optLong("total", -1); val blocked = m.optLong("blocked", -1)
+        if (total <= 0 || blocked < 0) return ""
+        val pct = Math.round(blocked * 1000.0 / total) / 10.0
+        return (if (pct == Math.floor(pct)) pct.toLong().toString() else pct.toString()) + "% blocked today"
     }
 
     /** The first caption line in parts, as .cap-date in main.js: the date, then the weather icon (Weather icon on), then the weather and inside. */
@@ -148,7 +172,11 @@ object Info {
             runCatching { fetchWeather(place) }.getOrNull()?.let { w -> s.post { weather = w } }
         }
         s.post {
-            if (np != null && np.toString() != playing.toString()) playing = np
+            if (np != null && np.toString() != playing.toString()) {
+                if (playing.optBoolean("playing") && !np.optBoolean("playing") && playing.optString("pkg").isNotEmpty()) pausedUntil = now + 600_000
+                if (np.optBoolean("playing")) pausedUntil = 0L
+                playing = np
+            }
             haJ?.let { ha = it }; cal?.let { calendar = it }; head?.let { news = it }
             wn?.let { (allowed, items) -> watchAllowed = allowed; if (items != watch) watch = items }
         }
@@ -167,11 +195,23 @@ object Info {
         }
     }
 
+    /** "Today 18:30 · Title", "Tomorrow · Title", "Monday 9:00 AM · Title" or "Now · Title" (eventWhen() in main.js). */
     private fun nextEvent(s: Shore): String {
         val addr = s.phone?.calendar().orEmpty(); if (addr.isEmpty()) return ""
-        val o = JSONObject(CalendarFeed.get(s.ctx).next(addr)); if (!o.has("title")) return ""
-        val at = if (o.optBoolean("allDay")) "" else DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(o.optLong("start")))
-        return listOf(at, o.optString("title")).filter { it.isNotEmpty() }.joinToString("  ")
+        val o = JSONObject(CalendarFeed.get(s.ctx).next(addr)); if (!o.has("title") || o.optLong("start") <= 0) return ""
+        val start = o.optLong("start"); val now = System.currentTimeMillis()
+        val d = Calendar.getInstance().apply { timeInMillis = start }; val today = Calendar.getInstance()
+        val tomorrow = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1) }
+        fun same(a: Calendar, b: Calendar) = a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+        val day = when { same(d, today) -> T("Today"); same(d, tomorrow) -> T("Tomorrow")
+            else -> java.text.SimpleDateFormat("EEEE", Locale.getDefault()).format(Date(start)) }
+        val at = when {
+            o.optBoolean("allDay") -> day
+            start <= now -> T("Now")
+            s.v("cformat") == "24" -> day + " " + java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(start))
+            else -> day + " " + java.text.SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(start))
+        }
+        return at + " · " + o.optString("title")
     }
 
     /** NEWS_OUTLETS in main.js: id to (short name, feed). Google News and the phone's own feed are not listed. */

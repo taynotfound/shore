@@ -369,8 +369,28 @@ class DetailScreen(val group: String, val app: String = "", val part: String = "
                     list.take(40).map { (id, name) -> Item(name, id, tick = true, radio = true, applied = cur == id, act = { pick(it, id) }) },
                     reason = if (!door) "" else if (list.isNotEmpty()) "Doorbells from Ring, Nest, Reolink and others appear as events in Home Assistant." else "Nothing that rings was found in the rooms you show."))
             }
-            "adblock" -> listOf(Section("", listOf(Item("Pause blocking", act = { it.bridge.adPause(5); it.note = "Paused" }), Item("Forget the server and its password", act = { it.bridge.adForget() })),
-                reason = "Type the server’s address and password in the phone companion, on the Add-ons tab. They stay on the TV."))
+            "adblock" -> {
+                // As adSections() in addons/adblock-ui.js: the connection, On or a pause, and Disconnect.
+                val m = runCatching { JSONObject(AdBlock.get(s.ctx).info()) }.getOrDefault(JSONObject()); s.tick
+                val configured = m.optBoolean("configured"); val ok = configured && m.optString("status") == "ok"
+                val blocking = m.optBoolean("blocking", true); val until = m.optLong("until"); val now = System.currentTimeMillis()
+                val status = when {
+                    !configured || m.optString("status") == "setup" -> "Set up on your phone"
+                    m.optString("status") == "error" -> when (m.optString("error")) { "auth" -> "The server refused the password"; "network" -> "Couldn’t reach the server"; else -> "The server didn’t answer as expected" }
+                    !ok -> "Connecting…"
+                    else -> Info.adLine(s)
+                }
+                val url = m.optString("url").replace(Regex("^https?://"), "")
+                listOfNotNull(
+                    Section("", listOf(Item("Connection", status, act = { it.bridge.adRefresh() })),
+                        reason = if (configured && url.isNotEmpty()) (if (m.optString("kind") == "adguard") "AdGuard Home" else "Pi-hole") + " · " + url else ""),
+                    if (!configured) Section("", emptyList(), reason = "Type the server’s address and password in the phone companion, on the Add-ons tab. They stay on the TV.") else null,
+                    if (configured) Section("Blocking", listOf(Item("On", tick = true, radio = true, applied = blocking, disabled = !ok, act = { it.bridge.adPause(0) })) +
+                        listOf(5, 30, 60).map { n -> Item("Pause $n min", tick = true, radio = true, disabled = !ok,
+                            applied = !blocking && until > now && Math.abs(until - now - n * 60_000L) < 60_000L * maxOf(1, n / 2), act = { it.bridge.adPause(n) }) },
+                        reason = if (blocking) "Pausing lets a blocked site or app work for a while; blocking comes back on its own." else "") else null,
+                    if (configured) Section("", listOf(Item("Disconnect", "Forget the server and its password", act = { it.bridge.adForget() }))) else null)
+            }
             "phone" -> {
                 val p = runCatching { JSONObject(s.bridge.phoneInfo()) }.getOrDefault(JSONObject())
                 val on = p.optBoolean("enabled"); val n = p.optInt("count")

@@ -54,7 +54,7 @@ class HomeScreen : Screen() {
 
     fun utils(s: Shore): List<String> = if (s.kids) listOf("art", "settings") else listOfNotNull(
         "art", "apps", "settings", if (Ha.shown(s)) "ha" else null,
-        if (Info.playing(s)) "music" else null) // music last, so the other buttons keep their places
+        if (Info.musicAvailable(s)) "music" else null) // music last, so the other buttons keep their places
 
     fun label(id: String) = when (id) { "music" -> "Music"; "art" -> "Screensaver"; "apps" -> "All apps"; "settings" -> "Settings"; else -> "Smart home" }
     fun icon(id: String) = when (id) { "music" -> "music"; "art" -> "art"; "apps" -> "apps"; "settings" -> "settings"; else -> "house" }
@@ -236,7 +236,6 @@ private fun Caption(s: Shore, list: Boolean) {
     val size = when (s.v("csize")) { "medium" -> 72f; "large" -> 112f; "huge" -> 168f; else -> 48f }
     val weight = when (s.v("cweight")) { "thin" -> 200; "light" -> 300; "regular" -> 400; "bold" -> 700; else -> Fonts.role(s.v("font"), 2).weight }
     val center = s.v("cpos") == "center" && !list
-    val lines = Info.lines(s)
     val col: @Composable () -> Unit = {
         Column(horizontalAlignment = if (list) Alignment.End else if (center) Alignment.CenterHorizontally else Alignment.Start) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -252,7 +251,17 @@ private fun Caption(s: Shore, list: Boolean) {
                 if (cap.icon.isNotEmpty()) Icon("w-" + cap.icon, lineInk, 32.dp, 1.7f, Modifier.padding(end = 8.dp))
                 if (cap.after.isNotEmpty()) Txt(cap.after, 28f, lineInk, capWeight, s.homeFamily(), -.2f, 36f, shadow = s.photo, translate = false)
             }
-            (if (cap != null) lines.drop(1) else lines).forEach { Txt(it, 30f, lineInk, 500, s.homeFamily(), -.2f, 40f, Modifier.widthIn(max = 1040.dp), shadow = s.photo, translate = false) }
+            // The other lines are .cap-date too: what's playing, the sleep timer, ad blocking, the next event.
+            Info.extras(s).forEach { (icon, text) ->
+                Row(Modifier.widthIn(max = 1040.dp).alpha(.86f), verticalAlignment = Alignment.CenterVertically) {
+                    when (icon) {
+                        "" -> {}
+                        "wave" -> LevelMeter(lineInk, !s.potato, Modifier.padding(end = 12.dp))
+                        else -> Icon(icon, lineInk, 32.dp, 1.7f, Modifier.padding(end = 8.dp))
+                    }
+                    Txt(text, 28f, lineInk, s.textWeight(Fonts.role(s.v("font"), 1).weight), s.homeFamily(), -.2f, 36f, shadow = s.photo, translate = false)
+                }
+            }
             // .cap-news: one headline, the source first, at most two lines.
             if (s.on("cnews") && Info.news.isNotEmpty()) Txt(Info.news, 26f, (if (s.photo) Color.White else ink.ink).copy(alpha = if (Info.night(s)) .7f else .84f), 500,
                 s.homeFamily(), 0f, 34f, Modifier.padding(top = 6.dp).widthIn(max = (if (list) 760 else if (center) 900 else 820).dp), shadow = s.photo, maxLines = 2, translate = false,
@@ -263,6 +272,20 @@ private fun Caption(s: Shore, list: Boolean) {
         list -> Box(Modifier.at(0f, 72f).size(1780.dp, 400.dp), contentAlignment = Alignment.TopEnd) { col() }
         center -> Box(Modifier.at(0f, 72f).size(1920.dp, 400.dp), contentAlignment = Alignment.TopCenter) { col() }
         else -> Box(Modifier.at(140f, 72f)) { col() }
+    }
+}
+
+/** The level meter before what's playing (.wave in style.css): four bars that rise and fall, decoration only. */
+@Composable
+fun LevelMeter(color: Color, moving: Boolean, modifier: Modifier = Modifier, w: Float = 30f, h: Float = 22f, bar: Float = 4f) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "wave")
+    val bars = listOf(900 to 0, 700 to 300, 1100 to 600, 800 to 150).map { (ms, lag) ->
+        if (!moving) .45f else t.animateFloat(.25f, 1f, androidx.compose.animation.core.infiniteRepeatable(
+            tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse,
+            androidx.compose.animation.core.StartOffset(lag)), label = "bar").value
+    }
+    Row(modifier.size(w.dp, h.dp), horizontalArrangement = Arrangement.spacedBy(((w - 4 * bar) / 3).dp), verticalAlignment = Alignment.Bottom) {
+        bars.forEach { k -> Box(Modifier.width(bar.dp).height((h * k).dp).clip(RoundedCornerShape((bar / 2).dp)).background(color)) }
     }
 }
 

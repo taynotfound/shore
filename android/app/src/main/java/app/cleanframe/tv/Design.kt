@@ -117,6 +117,8 @@ object Icons {
         "tv" to p("M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 16V7a1.5 1.5 0 0 1 1.5-1.5Z", "M8.5 20.5h7"),
         "person" to p("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M4.5 20a7.5 7.5 0 0 1 15 0"),
         "power" to p("M12 3.5v8", "M7 6.2a7.5 7.5 0 1 0 10 0"),
+        "shield" to listOf(E.P("M12 3.5 19 6v5.5c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6Z"), E.P("m9 12 2.2 2.2L15.5 10")),
+        "calendar" to listOf(E.R(4f, 5.5f, 16f, 14.5f, 2f), E.P("M4 10h16M8.5 3.5v4M15.5 3.5v4")),
         // Weather, from main.js SVG (w-*), named as weather.js iconName().
         "w-sun" to listOf(E.C(12f, 12f, 4f), E.P("M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4")),
         "w-moon" to listOf(E.P("M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z")),
